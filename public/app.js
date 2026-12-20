@@ -1,0 +1,585 @@
+/* LA-Team: Termine, Zu-/Absagen, Meldefristen, Disziplinen, Staffelbesetzung.
+   Läuft komplett im Browser, Daten liegen im localStorage und lassen sich als JSON teilen. */
+'use strict';
+
+const STORE_KEY = 'la-team-v1';
+const STAFFEL_NAMEN = STAFFELN.map(s => s.name);
+const ANTWORT = { ja: 'Zugesagt', vielleicht: 'Vielleicht', nein: 'Abgesagt' };
+const TYP = { wettkampf: 'Wettkampf', training: 'Training', sonstiges: 'Sonstiges' };
+
+let S = laden();
+
+/* ---------- Speicher ---------- */
+function laden() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return normalisieren(JSON.parse(raw));
+  } catch (e) { console.warn('Gespeicherte Daten unlesbar, lade Demo', e); }
+  return demoDaten();
+}
+function normalisieren(d) {
+  const leer = { team: { name: 'Mein Team', saisonJahr: new Date().getFullYear() }, members: [], events: [],
+    antworten: {}, meldungen: {}, staffeln: {}, kommentare: {}, currentUser: null };
+  return Object.assign(leer, d);
+}
+function speichern() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+
+/* ---------- Helfer ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Math.random().toString(36).slice(2, 9);
+const mitglied = id => S.members.find(m => m.id === id);
+const ich = () => mitglied(S.currentUser);
+const ROLLEN = { admin: 'Admin', trainer: 'Trainer', athlet: 'Athlet/in' };
+const istStab = m => m && (m.rolle === 'trainer' || m.rolle === 'admin');
+const istTrainer = () => istStab(ich());
+const istAdmin = () => ich()?.rolle === 'admin';
+const gruppenListe = m => String(m?.gruppe || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+const nachName = (a, b) => a.name.localeCompare(b.name, 'de');
+/* Sichtbarkeit: Admin sieht alle, Trainer mit Gruppen nur ihre Gruppen, Athleten nur sich selbst */
+function darfSehen(m) {
+  const u = ich(); if (!m || !u) return false;
+  if (m.id === u.id || istStab(m)) return true;
+  if (u.rolle === 'admin') return true;
+  if (u.rolle === 'trainer') { const g = gruppenListe(u); return !g.length || gruppenListe(m).some(x => g.includes(x)); }
+  return false;
+}
+const athleten = () => S.members.filter(m => m.rolle === 'athlet' && darfSehen(m)).sort(nachName);
+const sichtbareMitglieder = () => S.members.filter(darfSehen).sort(nachName);
+const trainerListe = () => S.members.filter(istStab).sort(nachName);
+const termin = id => S.events.find(e => e.id === id);
+const eventJahr = e => Number((e.date || '').slice(0, 4)) || S.team.saisonJahr;
+const ak = (m, jahr = S.team.saisonJahr) => m ? altersklasse(Number(m.jahrgang), m.geschlecht, jahr) : null;
+
+const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+function datum(iso) { if (!iso) return ''; const d = new Date(iso + 'T12:00'); return `${WT[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]} ${d.getFullYear()}`; }
+function heute() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function tageBis(iso) { return Math.round((new Date(iso + 'T00:00') - heute()) / 86400000); }
+function vorbei(e) { return tageBis(e.date) < 0; }
+function meldeschlussVorbei(e) { return !!e.meldeschluss && tageBis(e.meldeschluss) < 0; }
+function initialen(n) { return n.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase(); }
+function farbe(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 42%)`; }
+function rolleText(m, jahr) { return istStab(m) ? ROLLEN[m.rolle] : ak(m, jahr).kurz; }
+function neuerCode() { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from({ length: 6 }, () => z[Math.floor(Math.random() * z.length)]).join(''); } while (S.members.some(m => m.code === c)); return c; }
+function avatar(m, klein) { return m ? `<span class="av${klein ? ' sm' : ''}" style="background:${farbe(m.id)}" title="${esc(m.name)}">${esc(initialen(m.name))}</span>` : ''; }
+
+function fristBadge(e) {
+  if (!e.meldeschluss) return '';
+  const t = tageBis(e.meldeschluss);
+  if (t < 0) return `<span class="badge grau">Meldeschluss vorbei</span>`;
+  const txt = t === 0 ? 'Meldeschluss heute' : t === 1 ? 'Meldeschluss morgen' : `Meldeschluss in ${t} Tagen`;
+  return `<span class="badge ${t <= 3 ? 'rot' : t <= 7 ? 'gelb' : 'gruen'}">⏰ ${txt}</span>`;
+}
+function einzelDisz(e) { return (e.disziplinen || []).filter(d => !STAFFEL_NAMEN.includes(d)); }
+function staffelDisz(e) { return (e.disziplinen || []).filter(d => STAFFEL_NAMEN.includes(d)); }
+function antwortVon(eid, mid) { return S.antworten[eid]?.[mid] || ''; }
+function setAntwort(eid, mid, a) {
+  S.antworten[eid] ??= {};
+  if (!a || S.antworten[eid][mid] === a) delete S.antworten[eid][mid]; else S.antworten[eid][mid] = a;
+  speichern();
+}
+function zaehle(eid) {
+  const r = { ja: 0, vielleicht: 0, nein: 0 };
+  Object.values(S.antworten[eid] || {}).forEach(a => { if (r[a] !== undefined) r[a]++; });
+  return r;
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* Dialog: html = Formularinhalt, onOk(formData) -> false hält den Dialog offen */
+function dialog(titel, html, onOk, okText = 'Speichern') {
+  const dlg = $('#dlg'), f = $('#dlgForm');
+  f.innerHTML = `<h2>${esc(titel)}</h2>${html}
+    <div class="dlg-actions"><button value="cancel" formnovalidate class="btn ghost">Abbrechen</button>
+    ${onOk ? `<button value="ok" class="btn primary">${esc(okText)}</button>` : ''}</div>`;
+  f.onsubmit = ev => {
+    if (ev.submitter?.value !== 'ok') return;
+    const res = onOk(new FormData(f), f);
+    if (res === false) ev.preventDefault();
+  };
+  dlg.showModal();
+  const first = f.querySelector('input,select,textarea'); if (first) first.focus();
+}
+
+/* ---------- Router ---------- */
+function route() {
+  if (!ich()) { S.currentUser = null; }
+  const [, view = 'termine', id, tab] = location.hash.split('/');
+  $$('.tabbar a').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === view || (view === 'termin' && a.dataset.nav === 'termine')));
+  $('#teamName').textContent = S.team.name;
+  const u = ich();
+  $('#userBtn').innerHTML = u ? `${avatar(u, true)}<span>${esc(u.name.split(' ')[0])}${istStab(u) ? `<span class="rolle"> · ${ROLLEN[u.rolle]}</span>` : ''}</span><span class="abmelden">Abmelden</span>` : '';
+  $('#userBtn').hidden = !u;
+  $('.tabbar').hidden = !u;
+  $('[data-nav=team]').innerHTML = istTrainer() ? '<span>👥</span>Team' : '<span>🧑‍🏫</span>Trainer';
+  const app = $('#app');
+  if (!u) { app.innerHTML = viewWerBistDu(); return; }
+  const views = { termine: viewTermine, termin: () => viewTermin(id, tab || 'teilnehmer'), meine: viewMeine, team: viewTeam, einstellungen: viewEinstellungen };
+  app.innerHTML = (views[view] || viewTermine)();
+  window.scrollTo(0, 0);
+}
+function neu() { route(); }
+window.addEventListener('hashchange', route);
+
+/* ---------- Ansichten ---------- */
+function viewWerBistDu() {
+  return `<section class="karte login"><h1>${esc(S.team.name)}</h1>
+    <p class="muted">Melde dich mit deinem persönlichen Zugangscode an. Den Code bekommst du von deinem Trainer.</p>
+    <form data-form="login" class="formular"><label>Zugangscode<input name="code" autocomplete="off" autocapitalize="characters" required placeholder="z. B. K7M2QX"></label>
+    <button class="btn primary">Anmelden</button></form>
+    ${S.members.length ? '' : '<p>Noch keine Mitglieder angelegt. <button class="btn" data-act="ersterTrainer">Als Admin starten</button></p>'}
+    ${S.team.demo ? `<details class="demo-codes"><summary>Demo-Zugänge</summary><p class="muted klein">Nur in den Demo-Daten sichtbar.</p><ul>
+      <li><code>ADMIN</code> Admin (Cheftrainerin, sieht alles)</li><li><code>SPRINT</code> Trainer Gruppe Sprint</li><li><code>LAUF</code> Trainerin Gruppen Lauf &amp; Wurf</li>
+      <li><code>LENA15</code> Athletin (Sprint)</li><li><code>HANNAH15</code> Athletin (Lauf)</li><li><code>JONAS16</code> Athlet (Sprint)</li></ul></details>` : ''}
+  </section>`;
+}
+
+let filter = 'alle';
+function viewTermine() {
+  const alle = [...S.events].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const pass = e => filter === 'alle' || e.typ === filter;
+  const kommend = alle.filter(e => !vorbei(e) && pass(e));
+  const alt = alle.filter(e => vorbei(e) && pass(e)).reverse();
+  const offen = alle.filter(e => !vorbei(e) && !antwortVon(e.id, S.currentUser)).length;
+  return `
+    <div class="kopf"><h1>Termine</h1>${istTrainer() ? '<button class="btn primary" data-act="terminNeu">+ Termin</button>' : ''}</div>
+    ${offen && !istTrainer() ? `<div class="hinweis">Du hast bei <b>${offen}</b> Termin${offen > 1 ? 'en' : ''} noch nicht geantwortet.</div>` : ''}
+    <div class="chips">${['alle', 'wettkampf', 'training', 'sonstiges'].map(f =>
+      `<button class="chip ${filter === f ? 'aktiv' : ''}" data-act="filter" data-f="${f}">${f === 'alle' ? 'Alle' : TYP[f]}</button>`).join('')}</div>
+    ${kommend.length ? kommend.map(terminKarte).join('') : '<p class="leer">Keine kommenden Termine.</p>'}
+    ${alt.length ? `<details class="vergangen"><summary>Vergangene Termine (${alt.length})</summary>${alt.map(terminKarte).join('')}</details>` : ''}`;
+}
+
+function terminKarte(e) {
+  const d = new Date(e.date + 'T12:00'), z = zaehle(e.id), a = antwortVon(e.id, S.currentUser);
+  const meine = (S.meldungen[e.id]?.[S.currentUser] || []).map(x => x.d);
+  return `<article class="karte termin ${vorbei(e) ? 'alt' : ''}">
+    <a class="termin-link" href="#/termin/${e.id}">
+      <div class="datum-block ${e.typ}"><span>${WT[d.getDay()]}</span><b>${d.getDate()}</b><span>${MON[d.getMonth()]}</span></div>
+      <div class="grow">
+        <div class="badges"><span class="badge typ-${e.typ}">${TYP[e.typ] || e.typ}</span>${vorbei(e) ? '' : fristBadge(e)}</div>
+        <h3>${esc(e.titel)}</h3>
+        <div class="muted">${esc(e.time || '')}${e.ort ? ' · 📍 ' + esc(e.ort) : ''}</div>
+        ${einzelDisz(e).length + staffelDisz(e).length ? `<div class="muted klein">${esc([...einzelDisz(e), ...staffelDisz(e)].join(' · '))}</div>` : ''}
+        ${meine.length ? `<div class="klein gemeldet">Du bist gemeldet: ${esc(meine.join(', '))}</div>` : ''}
+      </div>
+    </a>
+    <div class="termin-fuss">
+      <span class="zaehler"><b class="t-ja">${z.ja}</b> ✓ · <b class="t-vl">${z.vielleicht}</b> ? · <b class="t-nein">${z.nein}</b> ✗</span>
+      ${vorbei(e) ? '' : antwortKnoepfe(e.id, a)}
+    </div>
+  </article>`;
+}
+
+function antwortKnoepfe(eid, a, mid = S.currentUser) {
+  return `<span class="rsvp">${['ja', 'vielleicht', 'nein'].map(x =>
+    `<button class="rsvp-btn ${x} ${a === x ? 'an' : ''}" data-act="antwort" data-e="${eid}" data-m="${mid}" data-a="${x}" aria-pressed="${a === x}" title="${ANTWORT[x]}">${x === 'ja' ? '✓ Dabei' : x === 'nein' ? '✗ Nein' : '?'}</button>`).join('')}</span>`;
+}
+
+function viewTermin(id, tab) {
+  const e = termin(id);
+  if (!e) return '<p class="leer">Termin nicht gefunden. <a href="#/termine">Zurück</a></p>';
+  const hatEinzel = einzelDisz(e).length > 0, hatStaffel = staffelDisz(e).length > 0 || (S.staffeln[id] || []).length > 0;
+  const tabs = [['teilnehmer', 'Teilnehmer'], ...(hatEinzel || e.typ === 'wettkampf' ? [['meldungen', 'Meldungen']] : []),
+    ...(hatStaffel || e.typ === 'wettkampf' ? [['staffeln', 'Staffeln']] : []), ['chat', `Chat${chatAnzahl(id) ? ' (' + chatAnzahl(id) + ')' : ''}`]];
+  if (!tabs.some(t => t[0] === tab)) tab = 'teilnehmer';
+  const body = { teilnehmer: tabTeilnehmer, meldungen: tabMeldungen, staffeln: tabStaffeln, chat: tabChat }[tab](e);
+  return `
+    <a href="#/termine" class="zurueck">‹ Termine</a>
+    <section class="karte">
+      <div class="badges"><span class="badge typ-${e.typ}">${TYP[e.typ]}</span>${fristBadge(e)}</div>
+      <h1>${esc(e.titel)}</h1>
+      <div class="fakten">
+        <div>📅 ${datum(e.date)}${e.time ? ', ' + esc(e.time) + ' Uhr' : ''}</div>
+        ${e.ort ? `<div>📍 ${esc(e.ort)}</div>` : ''}
+        ${e.meldeschluss ? `<div>⏰ Meldeschluss: ${datum(e.meldeschluss)}${e.maxDisziplinen ? ` · max. ${e.maxDisziplinen} Disziplinen pro Person` : ''}</div>` : ''}
+      </div>
+      ${e.info ? `<p class="info">${esc(e.info).replace(/\n/g, '<br>')}</p>` : ''}
+      ${vorbei(e) ? '' : `<div class="meine-antwort"><span>Deine Antwort:</span>${antwortKnoepfe(e.id, antwortVon(e.id, S.currentUser))}</div>`}
+      ${istTrainer() ? `<div class="aktionen"><button class="btn" data-act="terminEdit" data-id="${e.id}">Bearbeiten</button><button class="btn" data-act="terminKopie" data-id="${e.id}">Duplizieren</button><button class="btn gefahr" data-act="terminDel" data-id="${e.id}">Löschen</button></div>` : ''}
+    </section>
+    <nav class="subtabs">${tabs.map(([k, l]) => `<a href="#/termin/${id}/${k}" class="${k === tab ? 'aktiv' : ''}">${l}</a>`).join('')}</nav>
+    <section class="karte">${body}</section>`;
+}
+
+function chatAnzahl(eid) { return (S.kommentare[eid] || []).filter(c => istTrainer() || c.von === S.currentUser || istStab(mitglied(c.von))).length; }
+function tabTeilnehmer(e) {
+  const tit = { ja: '✓ Zugesagt', vielleicht: '? Vielleicht', nein: '✗ Abgesagt', offen: 'Keine Antwort' };
+  if (!istTrainer()) {
+    const z = zaehle(e.id), a = antwortVon(e.id, S.currentUser);
+    return `<p>Deine Antwort: <b class="t-${a || 'offen'}">${a ? ANTWORT[a] : 'noch keine'}</b></p>
+      <div class="statistik"><div><b class="t-ja">${z.ja}</b><span>Zusagen</span></div><div><b class="t-vielleicht">${z.vielleicht}</b><span>Vielleicht</span></div><div><b class="t-nein">${z.nein}</b><span>Absagen</span></div></div>
+      <p class="muted klein">Wer sonst dabei ist, sehen nur die Trainer.</p>
+      <h3 class="gruppe-titel">Trainer</h3><div class="liste">${trainerListe().map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}</span><span class="badge t-${antwortVon(e.id, m.id) || 'offen'}">${ANTWORT[antwortVon(e.id, m.id)] || '–'}</span></div>`).join('')}</div>`;
+  }
+  const gr = { ja: [], vielleicht: [], nein: [], offen: [] };
+  sichtbareMitglieder().forEach(m => gr[antwortVon(e.id, m.id) || 'offen'].push(m));
+  const gefiltert = gruppenListe(ich()).length && !istAdmin();
+  return (gefiltert ? `<p class="muted klein">Du siehst die Athleten deiner Gruppe(n): ${esc(ich().gruppe)}.</p>` : '') + Object.keys(gr).map(k => `
+    <h3 class="gruppe-titel t-${k}">${tit[k]} <span class="muted">(${gr[k].length})</span></h3>
+    ${gr[k].length ? `<div class="liste">${gr[k].map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<span class="muted klein"> · ${esc(rolleText(m, eventJahr(e)))}${m.rolle === 'athlet' && m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span>
+      ${!vorbei(e) && m.id !== S.currentUser ? antwortKnoepfe(e.id, antwortVon(e.id, m.id), m.id) : ''}</div>`).join('')}</div>` : ''}`).join('')
+    + (gr.offen.length && !vorbei(e) ? `<p class="muted klein">Als Trainer kannst du Antworten für andere eintragen.</p>` : '');
+}
+
+let meldenFuer = null;
+function tabMeldungen(e) {
+  const diss = einzelDisz(e);
+  if (!diss.length) return '<p class="leer">Für diesen Termin sind keine Einzeldisziplinen ausgeschrieben.' + (istTrainer() ? ' Über „Bearbeiten“ kannst du welche hinzufügen.' : '') + '</p>';
+  const gesperrt = meldeschlussVorbei(e) && !istTrainer();
+  if (!istTrainer()) meldenFuer = S.currentUser;
+  else if (!mitglied(meldenFuer) || mitglied(meldenFuer).rolle !== 'athlet') meldenFuer = athleten()[0]?.id;
+  const wer = mitglied(meldenFuer);
+  const meine = S.meldungen[e.id]?.[meldenFuer] || [];
+  const best = d => meine.find(x => x.d === d)?.best || '';
+
+  const formular = wer ? `
+    <div class="melde-form">
+      <div class="kopf"><h3>${istTrainer() ? 'Melden für' : 'Meine Meldung'}</h3>
+      ${istTrainer() ? `<select data-act="meldenFuer">${athleten().map(m => `<option value="${m.id}" ${m.id === meldenFuer ? 'selected' : ''}>${esc(m.name)} (${esc(ak(m, eventJahr(e)).kurz)})</option>`).join('')}</select>` : ''}</div>
+      ${gesperrt ? '<div class="hinweis rot">Meldeschluss ist vorbei. Änderungen nur noch über die Trainer.</div>' : ''}
+      ${meldeschlussVorbei(e) && istTrainer() ? '<div class="hinweis">Meldeschluss ist vorbei. Als Trainer kannst du trotzdem nachmelden.</div>' : ''}
+      <p class="muted klein">Altersklasse ${esc(ak(wer, eventJahr(e)).einzel)}${e.maxDisziplinen ? ` · ${meine.length}/${e.maxDisziplinen} Disziplinen gewählt` : ''}. Bestleistung hilft bei der Zeitläufe-Einteilung (optional).</p>
+      <div class="disz-grid">${diss.map(d => {
+        const an = meine.some(x => x.d === d);
+        const voll = e.maxDisziplinen && meine.length >= e.maxDisziplinen && !an;
+        return `<label class="disz ${an ? 'an' : ''} ${voll ? 'voll' : ''}">
+          <input type="checkbox" data-act="disz" data-e="${e.id}" data-d="${esc(d)}" ${an ? 'checked' : ''} ${gesperrt || voll ? 'disabled' : ''}>
+          <span class="grow">${esc(d)}</span>
+          ${an ? `<input class="best" type="text" inputmode="decimal" placeholder="PB" value="${esc(best(d))}" data-act="best" data-e="${e.id}" data-d="${esc(d)}" ${gesperrt ? 'disabled' : ''} aria-label="Bestleistung ${esc(d)}">` : ''}
+        </label>`;
+      }).join('')}</div>
+      ${meine.length && antwortVon(e.id, meldenFuer) !== 'ja' ? `<div class="hinweis gelb">${istTrainer() ? esc(wer.name) + ' hat' : 'Du hast'} noch nicht zugesagt.${istTrainer() ? '' : ' <button class="btn klein" data-act="antwort" data-e="' + e.id + '" data-m="' + meldenFuer + '" data-a="ja">Jetzt zusagen</button>'}</div>` : ''}
+    </div>` : '<p class="leer">Noch keine Athleten im Team.</p>';
+
+  if (!istTrainer()) return formular;
+  const total = Object.entries(S.meldungen[e.id] || {}).reduce((n, [mid, l]) => n + (darfSehen(mitglied(mid)) ? l.length : 0), 0);
+  const uebersicht = diss.map(d => {
+    const liste = Object.entries(S.meldungen[e.id] || {}).flatMap(([mid, l]) => l.filter(x => x.d === d).map(x => ({ m: mitglied(mid), best: x.best }))).filter(x => darfSehen(x.m))
+      .sort((a, b) => ak(a.m, eventJahr(e)).kurz.localeCompare(ak(b.m, eventJahr(e)).kurz) || a.m.name.localeCompare(b.m.name, 'de'));
+    return `<div class="disz-block"><h4>${esc(d)} <span class="muted">(${liste.length})</span></h4>${liste.length ? `<table class="tab"><tbody>${liste.map(x =>
+      `<tr><td>${avatar(x.m, true)} ${esc(x.m.name)}</td><td class="muted">${esc(ak(x.m, eventJahr(e)).einzel)}</td><td class="r">${esc(x.best || '–')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted klein">Noch niemand gemeldet.</p>'}</div>`;
+  }).join('');
+
+  return formular + `<div class="kopf trenn"><h3>Meldeliste <span class="muted">(${total} Starts)</span></h3><button class="btn" data-act="csv" data-id="${e.id}">CSV exportieren</button></div>${uebersicht}`;
+}
+
+function tabStaffeln(e) {
+  const alle = S.staffeln[e.id] || [];
+  const liste = istTrainer() ? alle : alle.filter(s => s.laeufer.includes(S.currentUser) || s.ersatz.includes(S.currentUser));
+  const nameZeigen = mid => istTrainer() || mid === S.currentUser || S.team.staffelpartnerSichtbar;
+  const jahr = eventJahr(e);
+  const zugesagt = new Set(Object.entries(S.antworten[e.id] || {}).filter(([, a]) => a === 'ja').map(([m]) => m));
+  const einsatz = {};
+  alle.forEach(s => s.laeufer.filter(Boolean).forEach(m => { (einsatz[m] ??= []).push(s); }));
+
+  const karten = liste.map(s => {
+    const def = STAFFELN.find(x => x.name === s.disziplin) || { legs: s.laeufer.length || 4 };
+    while (s.laeufer.length < def.legs) s.laeufer.push('');
+    const warn = [];
+    const ids = s.laeufer.filter(Boolean);
+    if (ids.length < def.legs) warn.push(`${def.legs - ids.length} Position(en) unbesetzt`);
+    if (new Set(ids).size !== ids.length) warn.push('Eine Person ist doppelt eingeteilt');
+    ids.forEach(mid => {
+      const m = mitglied(mid); if (!m) return;
+      if (!zugesagt.has(mid)) warn.push(`${m.name} hat nicht zugesagt`);
+      const k = ak(m, jahr);
+      if (s.klasse && !s.klasse.includes(k.gruppe) && !s.klasse.includes(k.kurz)) warn.push(`${m.name} ist ${k.kurz} – startet höher/anders als ${s.klasse}?`);
+      if (s.klasse && /^[MW]/.test(s.klasse) && !s.disziplin.includes('Mixed') && s.klasse[0] !== (m.geschlecht === 'w' ? 'W' : 'M')) warn.push(`${m.name}: Geschlecht passt nicht zur Klasse ${s.klasse}`);
+      const andere = (einsatz[mid] || []).filter(x => x !== s && x.disziplin === s.disziplin);
+      if (andere.length) warn.push(`${m.name} läuft auch in ${andere.map(x => x.klasse + ' ' + x.name).join(', ')}`);
+    });
+    const opt = (sel, leerText) => `<option value="">${leerText}</option>` +
+      [...athleten(), ...(sel && !athleten().some(m => m.id === sel) && mitglied(sel) ? [mitglied(sel)] : [])].map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${zugesagt.has(m.id) ? '✓ ' : '· '}${esc(m.name)} (${esc(ak(m, jahr).kurz)})</option>`).join('');
+    return `<div class="staffel">
+      <div class="kopf"><h3>${esc(s.disziplin)} <span class="badge blau">${esc(s.klasse || 'offen')}</span> <span class="muted">${esc(s.name)}</span></h3>
+        ${istTrainer() ? `<span><button class="btn klein" data-act="staffelEdit" data-e="${e.id}" data-s="${s.id}">✎</button><button class="btn klein gefahr" data-act="staffelDel" data-e="${e.id}" data-s="${s.id}">🗑</button></span>` : ''}</div>
+      <ol class="legs">${s.laeufer.map((mid, i) => `<li><span class="leg-nr">${i + 1}</span>
+        ${istTrainer() ? `<select data-act="leg" data-e="${e.id}" data-s="${s.id}" data-i="${i}">${opt(mid, '– frei –')}</select>
+          ${i > 0 ? `<button class="btn klein ghost" data-act="legHoch" data-e="${e.id}" data-s="${s.id}" data-i="${i}" title="Nach oben">↑</button>` : '<span class="platzhalter"></span>'}`
+          : (!mitglied(mid) ? '<span class="muted">– frei –</span>' : nameZeigen(mid) ? `${avatar(mitglied(mid), true)} <b ${mid === S.currentUser ? 'class="ich"' : ''}>${esc(mitglied(mid).name)}</b>` : '<span class="muted">Teamkolleg/in</span>')}
+      </li>`).join('')}</ol>
+      <div class="ersatz"><span class="muted">Ersatz:</span> ${istTrainer()
+        ? `<select data-act="ersatz" data-e="${e.id}" data-s="${s.id}">${opt('', '+ Ersatz hinzufügen')}</select>` : ''}
+        ${s.ersatz.map(mid => mitglied(mid) ? `<span class="pill">${esc(nameZeigen(mid) ? mitglied(mid).name : 'Teamkolleg/in')}${istTrainer() ? ` <button class="x" data-act="ersatzDel" data-e="${e.id}" data-s="${s.id}" data-m="${mid}" aria-label="entfernen">×</button>` : ''}</span>` : '').join('') || (istTrainer() ? '' : '<span class="muted">–</span>')}
+      </div>
+      ${!istTrainer() ? '' : warn.length ? `<ul class="warnungen">${[...new Set(warn)].map(w => `<li>⚠️ ${esc(w)}</li>`).join('')}</ul>` : '<div class="ok-zeile">✓ Staffel vollständig</div>'}
+    </div>`;
+  }).join('');
+
+  const meinEinsatz = (einsatz[S.currentUser] || []).map(s => `${s.disziplin} ${s.klasse} (Position ${s.laeufer.indexOf(S.currentUser) + 1})`);
+  return `${meinEinsatz.length ? `<div class="hinweis gruen">Du läufst: <b>${esc(meinEinsatz.join(', '))}</b></div>` : ''}
+    <div class="kopf"><h3>Staffeln <span class="muted">(${liste.length})</span></h3>${istTrainer() ? `<button class="btn primary" data-act="staffelNeu" data-e="${e.id}">+ Staffel</button>` : ''}</div>
+    ${istTrainer() ? '<p class="muted klein">✓ = hat zugesagt. Reihenfolge = Laufposition. Warnungen prüfen Zusage, Altersklasse, Geschlecht und Doppelstarts.</p>' : ''}
+    ${karten || `<p class="leer">${istTrainer() ? 'Noch keine Staffeln aufgestellt.' : 'Du bist (noch) in keiner Staffel eingeteilt.'}</p>`}`;
+}
+
+/* Chat: Trainer schreiben an alle. Athleten schreiben nur an die Trainer und sehen nur eigene + Trainer-Nachrichten. */
+function tabChat(e) {
+  const k = (S.kommentare[e.id] || []).map((c, i) => ({ ...c, i })).filter(c => istTrainer() || c.von === S.currentUser || istStab(mitglied(c.von)));
+  return `<p class="muted klein">${istTrainer() ? 'Deine Nachrichten sehen alle. Nachrichten von Athleten sehen nur die Trainer.' : 'Trainer-Nachrichten gehen an alle. Deine Nachrichten sehen nur die Trainer.'}</p>
+  <div class="chat">${k.map(c => {
+    const m = mitglied(c.von); const meins = c.von === S.currentUser;
+    const privat = m && !istStab(m);
+    return `<div class="msg ${meins ? 'meins' : ''}">${avatar(m, true)}<div class="blase ${privat ? 'privat' : ''}"><div class="klein muted">${esc(m?.name || 'Unbekannt')} · ${new Date(c.ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${privat ? ' · 🔒 nur Trainer' : ''}
+      ${meins || istTrainer() ? ` <button class="x" data-act="kommentarDel" data-e="${e.id}" data-i="${c.i}" aria-label="löschen">×</button>` : ''}</div>${esc(c.text).replace(/\n/g, '<br>')}</div></div>`;
+  }).join('') || '<p class="leer">Noch keine Nachrichten.</p>'}</div>
+  <form class="chat-form" data-form="kommentar" data-e="${e.id}"><textarea name="text" rows="2" placeholder="${istTrainer() ? 'Nachricht an alle…' : 'Nachricht an die Trainer…'}" required></textarea><button class="btn primary">Senden</button></form>`;
+}
+
+function viewMeine() {
+  const u = ich();
+  const kommend = [...S.events].filter(e => !vorbei(e)).sort((a, b) => a.date.localeCompare(b.date));
+  const offen = kommend.filter(e => !antwortVon(e.id, u.id));
+  const fristen = kommend.filter(e => e.meldeschluss && !meldeschlussVorbei(e) && einzelDisz(e).length && antwortVon(e.id, u.id) !== 'nein' && !(S.meldungen[e.id]?.[u.id] || []).length);
+  const starts = kommend.flatMap(e => [
+    ...(S.meldungen[e.id]?.[u.id] || []).map(x => ({ e, txt: x.d + (x.best ? ` (PB ${x.best})` : '') })),
+    ...(S.staffeln[e.id] || []).filter(s => s.laeufer.includes(u.id)).map(s => ({ e, txt: `${s.disziplin} ${s.klasse}, Position ${s.laeufer.indexOf(u.id) + 1}` })),
+    ...(S.staffeln[e.id] || []).filter(s => s.ersatz.includes(u.id)).map(s => ({ e, txt: `Ersatz ${s.disziplin} ${s.klasse}` }))]);
+  const zeile = (e, rechts) => `<a class="zeile klickbar" href="#/termin/${e.id}"><span class="grow"><b>${esc(e.titel)}</b><br><span class="muted klein">${datum(e.date)}</span></span>${rechts}</a>`;
+  return `<div class="kopf"><h1>Hallo ${esc(u.name.split(' ')[0])}</h1></div>
+    ${u.rolle === 'athlet' ? `<p class="muted">${esc(ak(u).einzel)} · Jahrgang ${esc(u.jahrgang)} · Saison ${S.team.saisonJahr}</p>` : ''}
+    <section class="karte"><h3>Offene Antworten (${offen.length})</h3>${offen.length ? `<div class="liste">${offen.map(e => zeile(e, antwortKnoepfe(e.id, ''))).join('')}</div>` : '<p class="muted">Alles beantwortet 👍</p>'}</section>
+    ${u.rolle === 'athlet' ? `<section class="karte"><h3>Meldefristen ohne Meldung (${fristen.length})</h3>${fristen.length ? `<div class="liste">${fristen.map(e => zeile(e, fristBadge(e))).join('')}</div>` : '<p class="muted">Keine offenen Fristen.</p>'}</section>
+    <section class="karte"><h3>Meine Starts</h3>${starts.length ? `<table class="tab"><tbody>${starts.map(s => `<tr><td><a href="#/termin/${s.e.id}">${esc(s.e.titel)}</a><br><span class="muted klein">${datum(s.e.date)}</span></td><td>${esc(s.txt)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Starts gemeldet.</p>'}</section>`
+    : trainerUebersicht(kommend)}`;
+}
+
+function trainerUebersicht(kommend) {
+  const wk = kommend.filter(e => e.typ === 'wettkampf');
+  return `<section class="karte"><h3>Wettkämpfe im Blick</h3>${wk.length ? `<table class="tab"><thead><tr><th>Termin</th><th>Frist</th><th class="r">Zusagen</th><th class="r">Starts</th><th class="r">Staffeln</th></tr></thead><tbody>${wk.map(e => {
+    const starts = Object.entries(S.meldungen[e.id] || {}).reduce((n, [mid, l]) => n + (darfSehen(mitglied(mid)) ? l.length : 0), 0);
+    const st = S.staffeln[e.id] || [];
+    const voll = st.filter(s => s.laeufer.every(Boolean)).length;
+    return `<tr><td><a href="#/termin/${e.id}">${esc(e.titel)}</a><br><span class="muted klein">${datum(e.date)}</span></td><td>${fristBadge(e) || '–'}</td><td class="r">${Object.entries(S.antworten[e.id] || {}).filter(([mid, a]) => a === 'ja' && darfSehen(mitglied(mid))).length}</td><td class="r">${starts}</td><td class="r">${voll}/${st.length}</td></tr>`;
+  }).join('')}</tbody></table>` : '<p class="muted">Keine anstehenden Wettkämpfe.</p>'}</section>`;
+}
+
+function viewTeam() {
+  const trainer = trainerListe();
+  if (!istTrainer()) {
+    return `<div class="kopf"><h1>Trainer</h1></div><p class="muted">Bei Fragen zu Meldungen oder Staffeln schreib deinen Trainern im Chat des Termins.</p>
+      <section class="karte"><div class="liste">${trainer.map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<br><span class="muted klein">${ROLLEN[m.rolle]}${m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span></div>`).join('')}</div></section>`;
+  }
+  const gruppen = {};
+  athleten().forEach(m => (gruppen[ak(m).kurz] ??= []).push(m));
+  const reihe = m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<br><span class="muted klein">${istStab(m) ? ROLLEN[m.rolle] : `Jg. ${esc(m.jahrgang)} · ${esc(ak(m).einzel)}`}${m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span>
+    ${istAdmin() ? `<code class="code" title="Zugangscode">${esc(m.code || '–')}</code><button class="btn klein" data-act="mitgliedEdit" data-id="${m.id}">✎</button>` : ''}</div>`;
+  const gefiltert = gruppenListe(ich()).length && !istAdmin();
+  return `<div class="kopf"><h1>Team</h1>${istAdmin() ? '<button class="btn primary" data-act="mitgliedNeu">+ Mitglied</button>' : ''}</div>
+    <p class="muted">${athleten().length} Athleten${gefiltert ? ` in deinen Gruppen (${esc(ich().gruppe)})` : ''} · ${trainer.length} Trainer · Altersklassen für Saison ${S.team.saisonJahr}</p>
+    ${istAdmin() ? '<div class="hinweis">Gib jedem Mitglied seinen Zugangscode. Athleten sehen nur sich selbst und die Trainer. Trainer mit Trainingsgruppen sehen nur die Athleten dieser Gruppen, ohne Gruppe sehen sie alle.</div>' : ''}
+    <section class="karte"><h3>Trainer</h3><div class="liste">${trainer.map(reihe).join('')}</div></section>
+    ${Object.keys(gruppen).sort().map(g => `<section class="karte"><h3>${esc(g)} <span class="muted">(${gruppen[g].length})</span></h3><div class="liste">${gruppen[g].map(reihe).join('')}</div></section>`).join('')}`;
+}
+
+function viewEinstellungen() {
+  const u = ich();
+  const profil = `<section class="karte"><h3>Mein Zugang</h3><p>${avatar(u, true)} <b>${esc(u.name)}</b> · ${ROLLEN[u.rolle]}${u.gruppe ? ' · Gruppe ' + esc(u.gruppe) : ''}</p>
+    <p class="muted klein">Rollen: <b>Admin</b> verwaltet Mitglieder, Zugangscodes und Einstellungen und sieht alles. <b>Trainer</b> legen Termine an, melden, besetzen Staffeln und sehen die Athleten ihrer Gruppen. <b>Athleten</b> sehen nur ihre eigenen Antworten, Meldungen und Staffeln sowie die Trainer.</p>
+    <button class="btn" data-act="abmelden">Abmelden</button></section>`;
+  if (!istTrainer()) return `<div class="kopf"><h1>Mehr</h1></div>${profil}`;
+  return `<div class="kopf"><h1>Mehr</h1></div>${profil}
+    ${istAdmin() ? `<section class="karte"><h3>Team</h3><form data-form="team" class="formular">
+      <label>Teamname<input name="name" value="${esc(S.team.name)}" required></label>
+      <label>Saisonjahr (für Altersklassen)<input name="saisonJahr" type="number" min="2000" max="2100" value="${esc(S.team.saisonJahr)}" required></label>
+      <label class="cb"><input type="checkbox" name="staffelpartnerSichtbar" ${S.team.staffelpartnerSichtbar ? 'checked' : ''}> Athleten sehen die Namen ihrer Staffelpartner</label>
+      <button class="btn primary">Speichern</button></form></section>` : ''}
+    <section class="karte"><h3>Daten teilen</h3>
+      <p class="muted">Die Daten liegen in diesem Browser. Der Export enthält <b>alle</b> Daten inklusive Zugangscodes, gib ihn also nur an Trainer weiter.</p>
+      <div class="aktionen"><button class="btn primary" data-act="export">Daten exportieren (JSON)</button>
+      ${istAdmin() ? '<label class="btn">Daten importieren<input type="file" accept=".json,application/json" data-act="import" hidden></label>' : ''}</div>
+    </section>
+    ${istAdmin() ? `<section class="karte"><h3>Zurücksetzen</h3><div class="aktionen">
+      <button class="btn" data-act="demo">Demo-Daten laden</button>
+      <button class="btn gefahr" data-act="leeren">Alles löschen &amp; neu starten</button></div></section>` : ''}
+    <section class="karte"><h3>Disziplinen-Katalog</h3>${Object.entries(DISZIPLINEN).map(([k, l]) => `<p><b>${k}:</b> <span class="muted">${l.join(', ')}</span></p>`).join('')}
+      <p><b>Staffeln:</b> <span class="muted">${STAFFEL_NAMEN.join(', ')}</span></p></section>`;
+}
+
+/* ---------- Formulare ---------- */
+function terminForm(e = {}) {
+  const gewaehlt = new Set(e.disziplinen || []);
+  const cb = d => `<label class="cb"><input type="checkbox" name="disz" value="${esc(d)}" ${gewaehlt.has(d) ? 'checked' : ''}>${esc(d)}</label>`;
+  return `<div class="formular">
+    <label>Titel<input name="titel" value="${esc(e.titel)}" required placeholder="z. B. Kreismeisterschaften"></label>
+    <div class="zwei"><label>Art<select name="typ">${Object.entries(TYP).map(([k, v]) => `<option value="${k}" ${e.typ === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>Ort<input name="ort" value="${esc(e.ort)}"></label></div>
+    <div class="zwei"><label>Datum<input type="date" name="date" value="${esc(e.date)}" required></label>
+    <label>Uhrzeit<input type="time" name="time" value="${esc(e.time)}"></label></div>
+    <div class="zwei"><label>Meldeschluss<input type="date" name="meldeschluss" value="${esc(e.meldeschluss)}"></label>
+    <label>Max. Disziplinen pro Person<input type="number" min="0" max="10" name="maxDisziplinen" value="${esc(e.maxDisziplinen || 0)}"><small class="muted">0 = unbegrenzt</small></label></div>
+    <label>Infos<textarea name="info" rows="3" placeholder="Abfahrt, Startpass, Gebühren…">${esc(e.info)}</textarea></label>
+    <fieldset><legend>Ausgeschriebene Disziplinen</legend>
+      ${Object.entries(DISZIPLINEN).map(([k, l]) => `<details ${l.some(d => gewaehlt.has(d)) ? 'open' : ''}><summary>${k}</summary><div class="cb-grid">${l.map(cb).join('')}</div></details>`).join('')}
+      <details ${STAFFEL_NAMEN.some(d => gewaehlt.has(d)) ? 'open' : ''}><summary>Staffeln</summary><div class="cb-grid">${STAFFEL_NAMEN.map(cb).join('')}</div></details>
+      <label>Weitere (kommagetrennt)<input name="extra" value="${esc([...gewaehlt].filter(d => !Object.values(DISZIPLINEN).flat().includes(d) && !STAFFEL_NAMEN.includes(d)).join(', '))}"></label>
+    </fieldset></div>`;
+}
+function terminAusForm(fd, alt = {}) {
+  const extra = String(fd.get('extra') || '').split(',').map(s => s.trim()).filter(Boolean);
+  return { ...alt, titel: fd.get('titel').trim(), typ: fd.get('typ'), ort: fd.get('ort').trim(), date: fd.get('date'), time: fd.get('time'),
+    meldeschluss: fd.get('meldeschluss'), maxDisziplinen: Number(fd.get('maxDisziplinen')) || 0, info: fd.get('info').trim(),
+    disziplinen: [...new Set([...fd.getAll('disz'), ...extra])] };
+}
+
+function mitgliedForm(m = { jahrgang: S.team.saisonJahr - 14, geschlecht: 'w', rolle: 'athlet', code: neuerCode() }) {
+  return `<div class="formular">
+    <label>Name<input name="name" value="${esc(m.name)}" required></label>
+    <div class="zwei"><label>Jahrgang<input type="number" name="jahrgang" min="1920" max="2100" value="${esc(m.jahrgang)}" required></label>
+    <label>Geschlecht<select name="geschlecht"><option value="w" ${m.geschlecht === 'w' ? 'selected' : ''}>weiblich</option><option value="m" ${m.geschlecht === 'm' ? 'selected' : ''}>männlich</option></select></label></div>
+    <div class="zwei"><label>Rolle<select name="rolle">${Object.entries(ROLLEN).map(([k, v]) => `<option value="${k}" ${m.rolle === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>Trainingsgruppe(n)<input name="gruppe" value="${esc(m.gruppe)}" placeholder="z. B. Sprint, Lauf"><small class="muted">Trainer: zuständig für diese Gruppen (leer = alle)</small></label></div>
+    <label>Zugangscode<input name="code" value="${esc(m.code || neuerCode())}" required minlength="4" autocomplete="off"><small class="muted">Damit meldet sich die Person an. Eindeutig halten.</small></label></div>`;
+}
+
+function staffelForm(e, s = {}) {
+  const diss = staffelDisz(e).length ? staffelDisz(e) : STAFFEL_NAMEN;
+  const klassen = ['WK U12', 'MK U12', 'WK U14', 'MK U14', 'WJ U16', 'MJ U16', 'WJ U18', 'MJ U18', 'WJ U20', 'MJ U20', 'Frauen', 'Männer', 'Mixed'];
+  return `<div class="formular">
+    <label>Staffel<select name="disziplin">${diss.map(d => `<option ${s.disziplin === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+    <div class="zwei"><label>Klasse<input name="klasse" list="klassen" value="${esc(s.klasse)}" placeholder="z. B. WJ U16"><datalist id="klassen">${klassen.map(k => `<option value="${k}">`).join('')}</datalist></label>
+    <label>Bezeichnung<input name="name" value="${esc(s.name || 'Staffel I')}"></label></div></div>`;
+}
+
+/* ---------- Aktionen ---------- */
+function findeStaffel(eid, sid) { return (S.staffeln[eid] || []).find(s => s.id === sid); }
+
+/* Aktionen, die nur Trainer bzw. nur Admins ausführen dürfen */
+const NUR_TRAINER = ['terminNeu', 'terminEdit', 'terminKopie', 'terminDel', 'meldenFuer', 'csv', 'staffelNeu', 'staffelEdit', 'staffelDel', 'leg', 'legHoch', 'ersatz', 'ersatzDel', 'export'];
+const NUR_ADMIN = ['mitgliedNeu', 'mitgliedEdit', 'import', 'demo', 'leeren'];
+function erlaubt(act, d) {
+  if (NUR_ADMIN.includes(act)) return istAdmin();
+  if (NUR_TRAINER.includes(act)) return istTrainer();
+  if (act === 'antwort') return d.m === S.currentUser || (istTrainer() && darfSehen(mitglied(d.m)));
+  return true;
+}
+const AKTIONEN = {
+  abmelden: () => { S.currentUser = null; speichern(); location.hash = '#/termine'; neu(); },
+  ersterTrainer: () => dialog('Admin anlegen', mitgliedForm({ jahrgang: 1985, geschlecht: 'w', rolle: 'admin', code: neuerCode() }), fd => {
+    const m = { id: uid('m'), ...mitgliedAusForm(fd) }; S.members.push(m); S.currentUser = m.id; speichern(); neu();
+  }),
+  filter: d => { filter = d.f; neu(); },
+  antwort: d => { setAntwort(d.e, d.m, d.a); neu(); },
+  terminNeu: () => dialog('Neuer Termin', terminForm({ typ: 'wettkampf', time: '10:00' }), fd => {
+    const e = terminAusForm(fd, { id: uid('e') }); S.events.push(e); speichern(); location.hash = `#/termin/${e.id}`; toast('Termin angelegt');
+  }),
+  terminEdit: d => { const e = termin(d.id); dialog('Termin bearbeiten', terminForm(e), fd => { Object.assign(e, terminAusForm(fd, e)); speichern(); neu(); toast('Gespeichert'); }); },
+  terminKopie: d => {
+    const e = { ...termin(d.id), id: uid('e'), titel: termin(d.id).titel + ' (Kopie)' };
+    S.events.push(e); speichern(); location.hash = `#/termin/${e.id}`; toast('Termin dupliziert – Datum anpassen!');
+  },
+  terminDel: d => dialog('Termin löschen?', `<p>„${esc(termin(d.id).titel)}“ mit allen Antworten, Meldungen und Staffeln löschen?</p>`, () => {
+    S.events = S.events.filter(e => e.id !== d.id);
+    ['antworten', 'meldungen', 'staffeln', 'kommentare'].forEach(k => delete S[k][d.id]);
+    speichern(); location.hash = '#/termine'; toast('Gelöscht');
+  }, 'Löschen'),
+  disz: (d, el) => {
+    const e = termin(d.e);
+    if (meldeschlussVorbei(e) && !istTrainer()) return neu();
+    S.meldungen[d.e] ??= {}; const l = (S.meldungen[d.e][meldenFuer] ??= []);
+    if (el.checked) {
+      if (e.maxDisziplinen && l.length >= e.maxDisziplinen) { toast(`Maximal ${e.maxDisziplinen} Disziplinen`); return neu(); }
+      l.push({ d: d.d, best: '' });
+      if (!antwortVon(d.e, meldenFuer) && meldenFuer === S.currentUser) setAntwort(d.e, meldenFuer, 'ja');
+    } else S.meldungen[d.e][meldenFuer] = l.filter(x => x.d !== d.d);
+    if (!S.meldungen[d.e][meldenFuer].length) delete S.meldungen[d.e][meldenFuer];
+    speichern(); neu(); toast(el.checked ? `${d.d} gemeldet` : `${d.d} abgemeldet`);
+  },
+  best: (d, el) => { const x = (S.meldungen[d.e]?.[meldenFuer] || []).find(x => x.d === d.d); if (x) { x.best = el.value.trim(); speichern(); } },
+  meldenFuer: (d, el) => { meldenFuer = el.value; neu(); },
+  csv: d => {
+    const e = termin(d.id); const jahr = eventJahr(e);
+    const rows = [['Disziplin', 'Name', 'Jahrgang', 'Geschlecht', 'Altersklasse', 'Bestleistung']];
+    Object.entries(S.meldungen[e.id] || {}).forEach(([mid, l]) => { const m = mitglied(mid); if (m) l.forEach(x => rows.push([x.d, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, x.best])); });
+    (S.staffeln[e.id] || []).forEach(s => s.laeufer.forEach((mid, i) => { const m = mitglied(mid); if (m) rows.push([`${s.disziplin} ${s.klasse} ${s.name} (Pos. ${i + 1})`, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, '']); }));
+    rows.splice(1, rows.length, ...rows.slice(1).sort((a, b) => a[0].localeCompare(b[0], 'de') || a[4].localeCompare(b[4])));
+    const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    download(`Meldeliste_${e.titel.replace(/\W+/g, '_')}_${e.date}.csv`, csv, 'text/csv');
+  },
+  staffelNeu: d => { const e = termin(d.e); dialog('Neue Staffel', staffelForm(e), fd => {
+    const def = STAFFELN.find(x => x.name === fd.get('disziplin'));
+    (S.staffeln[e.id] ??= []).push({ id: uid('s'), disziplin: fd.get('disziplin'), klasse: fd.get('klasse').trim(), name: fd.get('name').trim(), laeufer: Array(def?.legs || 4).fill(''), ersatz: [] });
+    speichern(); neu();
+  }); },
+  staffelEdit: d => { const e = termin(d.e), s = findeStaffel(d.e, d.s); dialog('Staffel bearbeiten', staffelForm(e, s), fd => {
+    s.disziplin = fd.get('disziplin'); s.klasse = fd.get('klasse').trim(); s.name = fd.get('name').trim();
+    const legs = STAFFELN.find(x => x.name === s.disziplin)?.legs || 4; s.laeufer = s.laeufer.slice(0, legs);
+    speichern(); neu();
+  }); },
+  staffelDel: d => dialog('Staffel löschen?', '<p>Diese Staffel wirklich löschen?</p>', () => { S.staffeln[d.e] = S.staffeln[d.e].filter(s => s.id !== d.s); speichern(); neu(); }, 'Löschen'),
+  leg: (d, el) => { const s = findeStaffel(d.e, d.s); s.laeufer[d.i] = el.value; s.ersatz = s.ersatz.filter(m => m !== el.value); speichern(); neu(); },
+  legHoch: d => { const s = findeStaffel(d.e, d.s), i = Number(d.i); [s.laeufer[i - 1], s.laeufer[i]] = [s.laeufer[i], s.laeufer[i - 1]]; speichern(); neu(); },
+  ersatz: (d, el) => { const s = findeStaffel(d.e, d.s); if (el.value && !s.ersatz.includes(el.value) && !s.laeufer.includes(el.value)) s.ersatz.push(el.value); else if (s.laeufer.includes(el.value)) toast('Läuft bereits in dieser Staffel'); speichern(); neu(); },
+  ersatzDel: d => { const s = findeStaffel(d.e, d.s); s.ersatz = s.ersatz.filter(m => m !== d.m); speichern(); neu(); },
+  kommentarDel: d => { S.kommentare[d.e].splice(Number(d.i), 1); speichern(); neu(); },
+  mitgliedNeu: () => dialog('Neues Mitglied', mitgliedForm(), fd => { if (!codeFrei(fd.get('code').trim())) { toast('Zugangscode ist schon vergeben'); return false; } S.members.push({ id: uid('m'), ...mitgliedAusForm(fd) }); speichern(); neu(); toast('Mitglied angelegt'); }),
+  mitgliedEdit: d => {
+    const m = mitglied(d.id);
+    dialog('Mitglied bearbeiten', mitgliedForm(m) + (m.id !== S.currentUser ? `<label class="cb gefahr-text"><input type="checkbox" name="loeschen"> Mitglied löschen</label>` : ''), fd => {
+      if (!fd.get('loeschen') && !codeFrei(fd.get('code').trim(), m.id)) { toast('Zugangscode ist schon vergeben'); return false; }
+      if (!fd.get('loeschen') && m.id === S.currentUser && fd.get('rolle') !== 'admin') { toast('Du kannst dir die Admin-Rolle nicht selbst nehmen'); return false; }
+      if (fd.get('loeschen')) {
+        S.members = S.members.filter(x => x.id !== m.id);
+        Object.values(S.antworten).forEach(a => delete a[m.id]);
+        Object.values(S.meldungen).forEach(a => delete a[m.id]);
+        Object.values(S.staffeln).flat().forEach(s => { s.laeufer = s.laeufer.map(x => x === m.id ? '' : x); s.ersatz = s.ersatz.filter(x => x !== m.id); });
+      } else Object.assign(m, mitgliedAusForm(fd));
+      speichern(); neu();
+    });
+  },
+  export: () => download(`${S.team.name.replace(/\W+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ ...S, currentUser: null }, null, 2), 'application/json'),
+  import: (d, el) => {
+    const f = el.files[0]; if (!f) return;
+    f.text().then(t => { const u = S.currentUser; S = normalisieren(JSON.parse(t)); if (mitglied(u)) S.currentUser = u; speichern(); neu(); toast('Importiert'); })
+      .catch(() => toast('Datei konnte nicht gelesen werden'));
+  },
+  demo: () => dialog('Demo-Daten laden?', '<p>Alle aktuellen Daten in diesem Browser werden ersetzt.</p>', () => { S = demoDaten(); speichern(); location.hash = '#/termine'; neu(); }, 'Laden'),
+  leeren: () => dialog('Alles löschen?', '<p>Alle Termine, Mitglieder und Meldungen in diesem Browser werden gelöscht.</p>', () => { S = normalisieren({}); speichern(); location.hash = '#/termine'; neu(); }, 'Löschen')
+};
+
+function mitgliedAusForm(fd) { return { name: fd.get('name').trim(), jahrgang: Number(fd.get('jahrgang')), geschlecht: fd.get('geschlecht'), rolle: fd.get('rolle'), gruppe: fd.get('gruppe').trim(), code: fd.get('code').trim().toUpperCase() }; }
+function codeFrei(code, id) { return !S.members.some(m => m.id !== id && (m.code || '').toUpperCase() === code.toUpperCase()); }
+
+function download(name, inhalt, typ) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Ereignis-Delegation */
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'button')) return;
+  const fn = AKTIONEN[el.dataset.act]; if (!fn) return;
+  ev.preventDefault(); if (erlaubt(el.dataset.act, el.dataset)) fn(el.dataset, el);
+});
+document.addEventListener('change', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || !(el.tagName === 'SELECT' || el.tagName === 'INPUT')) return;
+  const fn = AKTIONEN[el.dataset.act]; if (fn && erlaubt(el.dataset.act, el.dataset)) fn(el.dataset, el);
+});
+document.addEventListener('submit', ev => {
+  const f = ev.target; if (!f.dataset.form) return;
+  ev.preventDefault(); const fd = new FormData(f);
+  if (f.dataset.form === 'login') {
+    const code = String(fd.get('code')).trim().toUpperCase();
+    const m = S.members.find(x => x.code && x.code.toUpperCase() === code);
+    if (!m) { toast('Unbekannter Zugangscode'); return; }
+    S.currentUser = m.id; speichern(); location.hash = '#/termine'; neu(); toast(`Hallo ${m.name.split(' ')[0]}!`);
+  } else if (f.dataset.form === 'kommentar') {
+    const text = fd.get('text').trim(); if (!text) return;
+    (S.kommentare[f.dataset.e] ??= []).push({ von: S.currentUser, text, ts: Date.now() }); speichern(); neu();
+  } else if (f.dataset.form === 'team') {
+    if (!istAdmin()) return;
+    S.team.name = fd.get('name').trim(); S.team.saisonJahr = Number(fd.get('saisonJahr')); S.team.staffelpartnerSichtbar = !!fd.get('staffelpartnerSichtbar'); speichern(); neu(); toast('Gespeichert');
+  }
+});
+$('#userBtn').addEventListener('click', () => AKTIONEN.abmelden());
+
+if (!localStorage.getItem(STORE_KEY)) speichern();
+route();

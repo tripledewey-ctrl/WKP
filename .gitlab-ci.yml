@@ -1,0 +1,11 @@
+# GitLab Pages: die Seite liegt bereits fertig in public/
+pages:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - echo "Statische Seite aus public/ wird veröffentlicht"
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
