@@ -546,7 +546,17 @@ const AKTIONEN = {
 function mitgliedAusForm(fd) { return { name: fd.get('name').trim(), jahrgang: Number(fd.get('jahrgang')), geschlecht: fd.get('geschlecht'), rolle: fd.get('rolle'), gruppe: fd.get('gruppe').trim(), code: fd.get('code').trim().toUpperCase() }; }
 function codeFrei(code, id) { return !S.members.some(m => m.id !== id && (m.code || '').toUpperCase() === code.toUpperCase()); }
 
-function download(name, inhalt, typ) {
+/* Im Browser: normaler Download. In der Android-App: Datei speichern und über das Teilen-Menü weitergeben. */
+async function download(name, inhalt, typ) {
+  const cap = window.Capacitor;
+  if (cap?.isNativePlatform?.()) {
+    try {
+      const { Filesystem, Share } = cap.Plugins;
+      const res = await Filesystem.writeFile({ path: name, data: inhalt, directory: 'CACHE', encoding: 'utf8' });
+      await Share.share({ title: name, files: [res.uri], dialogTitle: 'Datei teilen' });
+    } catch (e) { if (!/cancel/i.test(String(e?.message))) toast('Export fehlgeschlagen: ' + (e?.message || e)); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

@@ -1,0 +1,70 @@
+name: Android APK
+
+# Baut die App bei jeder Änderung und stellt sie als GitHub-Release zum Download bereit.
+# Neueste APK: https://github.com/<owner>/<repo>/releases/latest/download/LA-Team.apk
+on:
+  push:
+    paths:
+      - 'public/**'
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Web-App ins Android-Projekt kopieren
+        run: npx cap sync android
+
+      - name: APK bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../LA-Team.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LA-Team-apk
+          path: LA-Team.apk
+
+      - name: Release veröffentlichen (nur Standard-Branch)
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" LA-Team.apk \
+            --target "${{ github.sha }}" \
+            --title "LA-Team App $TAG" \
+            --notes "Android-App zum direkten Installieren. Auf dem Handy LA-Team.apk herunterladen und öffnen (Installation aus unbekannten Quellen erlauben). Stand: ${{ github.sha }}" \
+            --latest

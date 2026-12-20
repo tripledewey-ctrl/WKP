@@ -37,6 +37,22 @@ Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `SPRINT` (
 
 `public/index.html` im Browser öffnen, oder `python3 -m http.server -d public`.
 
+## Android-App (APK)
+
+**Download:** [LA-Team.apk (neueste Version)](https://github.com/tripledewey-ctrl/WKP/releases/latest/download/LA-Team.apk)
+Auf dem Handy herunterladen, öffnen und „Installation aus unbekannten Quellen“ erlauben. Neue Versionen lassen sich einfach drüber installieren, die Daten bleiben erhalten.
+
+Die App ist mit [Capacitor](https://capacitorjs.com) gebaut: Der Ordner `public/` ist die komplette App, `android/` ist ein normales Android-Studio-Projekt drumherum. Exporte (CSV, JSON) öffnen in der App das Teilen-Menü.
+
+### Weiterentwickeln
+
+1. Änderungen an der App immer in `public/` machen (HTML, CSS, JS). Zum schnellen Testen im Browser: `npm run serve` und `http://localhost:8080` öffnen.
+2. Push auf den Standard-Branch: GitHub Actions (`.github/workflows/android.yml`) baut automatisch eine neue APK und legt sie als Release ab. Jede Version bekommt eine höhere Versionsnummer.
+3. Lokal bauen (Node 24, JDK 21, Android SDK): `npm ci`, dann `npm run apk`. Die APK liegt in `android/app/build/outputs/apk/debug/`. Mit `npx cap open android` öffnet sich das Projekt in Android Studio.
+4. Native Funktionen (Push-Benachrichtigungen, Kamera, Kalender …) kommen als Capacitor-Plugins dazu: `npm i @capacitor/<plugin>` und `npx cap sync android`.
+
+Die APK ist mit einem festen Entwicklungs-Schlüssel (`android/keystore/debug.keystore`, Passwort `android`) signiert, damit Updates sich drüber installieren lassen. Für den Play Store braucht es einen eigenen, geheimen Release-Schlüssel.
+
 ## Veröffentlichen
 
 - **GitHub Pages:** `.github/workflows/pages.yml` veröffentlicht `public/` bei jedem Push auf den Standard-Branch. Einmalig unter *Settings → Pages → Source* „GitHub Actions“ wählen.

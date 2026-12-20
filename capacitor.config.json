@@ -1,0 +1,6 @@
+{
+  "appId": "de.lateam.app",
+  "appName": "LA-Team",
+  "webDir": "public",
+  "android": { "allowMixedContent": false }
+}
