@@ -39,5 +39,5 @@ Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `SPRINT` (
 
 ## Veröffentlichen
 
-- **GitHub Pages:** `.github/workflows/pages.yml` veröffentlicht `public/` bei jedem Push auf `main`. Einmalig unter *Settings → Pages → Source* „GitHub Actions“ wählen.
+- **GitHub Pages:** `.github/workflows/pages.yml` veröffentlicht `public/` bei jedem Push auf den Standard-Branch. Einmalig unter *Settings → Pages → Source* „GitHub Actions“ wählen.
 - **GitLab Pages:** `.gitlab-ci.yml` veröffentlicht `public/` vom Standard-Branch.
