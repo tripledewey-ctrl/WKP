@@ -13,6 +13,9 @@ Eine Teamseite für Leichtathletik, angelehnt an Spond: Termine mit Zu-/Absage, 
 - **Chat pro Termin**
 - **„Meine“-Übersicht**: offene Antworten, offene Meldefristen, eigene Starts; für Trainer eine Wettkampfübersicht
 
+- **Infos & Ergebnisse**: die wichtigsten Seiten für Wiesbaden, Hessen (HLV, LADV), Deutschland (DLV) und DLV-Jugend mit Kurzbeschreibung, dazu alle Hessischen und Deutschen Meisterschaften 2027 mit Filter nach Altersklasse. Trainer übernehmen eine Meisterschaft mit einem Tipp als Termin und können eigene Links ergänzen. Die Daten stehen in `public/infos.js` (Stand 21.12.2026) und lassen sich dort pflegen.
+- **Ergebnisse**: Nach dem Wettkampf tragen Trainer Leistung und Platz ein. Athleten sehen ihre Ergebnisse und automatisch ihre Bestleistungen. Pro Termin lassen sich Links zur Ausschreibung und zur offiziellen Ergebnisliste hinterlegen.
+
 ## Rollen und Sichtbarkeit
 
 Anmeldung per persönlichem **Zugangscode** (vergibt der Admin unter *Team*).

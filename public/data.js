@@ -98,7 +98,7 @@ function demoDaten() {
       e1: { m1: [{ d: '60 m', best: '8,12' }, { d: 'Weitsprung', best: '5,10' }], m2: [{ d: '60 m Hürden', best: '9,45' }],
         m4: [{ d: '800 m', best: '2:31,8' }], m6: [{ d: '60 m', best: '7,61' }, { d: 'Kugelstoß', best: '11,20' }] },
       e2: { m1: [{ d: '100 m', best: '12,95' }], m7: [{ d: '400 m', best: '53,40' }] },
-      e4: { m7: [{ d: 'Diskuswurf', best: '32,10' }], m9: [{ d: 'Kugelstoß', best: '12,05' }] }
+      e4: { m7: [{ d: 'Diskuswurf', best: '32,10', ergebnis: '33,45', platz: '2' }], m9: [{ d: 'Kugelstoß', best: '12,05', ergebnis: '11,87', platz: '4' }] }
     },
     staffeln: {
       e2: [
