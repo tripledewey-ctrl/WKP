@@ -51,7 +51,8 @@ test('Infos: Daten vollständig und eindeutig', () => {
     assert.ok(k.EBENEN[m.ebene]?.ausschreibungen && k.EBENEN[m.ebene].stand, m.titel); assert.match(m.von, /^2027-\d\d-\d\d$/);
     assert.ok(!m.bis || m.bis > m.von, m.titel); assert.ok(!keys.has(m.von + m.titel), m.titel); keys.add(m.von + m.titel);
   });
-  assert.equal(k.MEISTERSCHAFTEN.filter(m => m.ebene === 'wuerttemberg').length, 28);
+  assert.equal(k.MEISTERSCHAFTEN.length, 23);
+  assert.equal(new Set(k.QUELLEN.map(q => q.ebene + q.url)).size, k.QUELLEN.length);
   k.QUELLEN.forEach(q => { assert.ok(k.EBENEN[q.ebene]); assert.ok(q.url.startsWith('https://'), q.url); });
   const fehlt = [...new Set(k.MEISTERSCHAFTEN.map(m => m.ort).filter(o => !k.ortFinden(o)))]; console.log('Orte ohne Koordinaten:', fehlt.join(' | '));
   assert.ok(k.akPasst({ ak: [] }, 'U16') && !k.akPasst({ ak: ['U14'] }, 'U16'));

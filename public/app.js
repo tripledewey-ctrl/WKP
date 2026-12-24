@@ -404,7 +404,7 @@ function viewInfos() {
   const quellen = [...QUELLEN.filter(q => q.ebene === infoEbene), ...(S.links || []).filter(q => q.ebene === infoEbene)];
   const arten = [...new Set(quellen.map(q => q.art))];
   return `<div class="kopf"><h1>Infos & Ergebnisse</h1></div>
-    <p class="muted">Die wichtigsten Seiten für Termine, Meldungen, Ergebnisse und Bestenlisten, von Wiesbaden, Hessen und Württemberg bis zur Deutschen Meisterschaft.</p>
+    <p class="muted">Die wichtigsten Seiten für Termine, Meldungen, Ergebnisse und Bestenlisten, von Wiesbaden bis zur Deutschen Meisterschaft.</p>
     <div class="chips">${Object.entries(EBENEN).map(([k, v]) => `<button class="chip ${infoEbene === k ? 'aktiv' : ''}" data-act="infoEbene" data-k="${k}">${v.name}</button>`).join('')}</div>
     <p class="hinweis">${esc(EBENEN[infoEbene].text)}</p>
 

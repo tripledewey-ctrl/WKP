@@ -104,7 +104,7 @@ function icsDatei(termine, jetzt = new Date()) {
 
 /* ---------- Ansicht (nutzt S, esc, istTrainer usw. aus app.js) ---------- */
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-let kalMonat = isoTag(new Date()).slice(0, 7), kalTag = isoTag(new Date()), kalEbene = 'region', kalAk = null, kalNaehe = null;
+let kalMonat = isoTag(new Date()).slice(0, 7), kalTag = isoTag(new Date()), kalEbene = 'alle', kalAk = null, kalNaehe = null;
 
 /* Eigene Termine für die Kalenderdatei: nur eigene Meldungen, nie Namen anderer Personen. */
 function icsTermine(events) {
@@ -121,7 +121,7 @@ const meineKommenden = () => S.events.filter(e => !vorbei(e) && antwortVon(e.id,
 
 function kalOffizielle() {
   const imTeam = m => S.events.some(e => e.titel === m.titel && e.date === m.von);
-  return kalEbene === 'keine' ? [] : MEISTERSCHAFTEN.filter(m => (kalEbene === 'alle' || (kalEbene === 'region' ? m.ebene !== 'wuerttemberg' : m.ebene === kalEbene)) && akPasst(m, kalAk === 'meine' ? ak(ich(), Number(m.von.slice(0, 4))).gruppe : kalAk) && !imTeam(m))
+  return kalEbene === 'keine' ? [] : MEISTERSCHAFTEN.filter(m => (kalEbene === 'alle' || m.ebene === kalEbene) && akPasst(m, kalAk === 'meine' ? ak(ich(), Number(m.von.slice(0, 4))).gruppe : kalAk) && !imTeam(m))
     .map(m => ({ ...m, date: m.von, offiziell: true }));
 }
 const zeitraumText = e => endeVon(e) !== e.date ? `${datum(e.date)} – ${datum(endeVon(e))}` : datum(e.date);
@@ -147,7 +147,7 @@ function viewKalender() {
   return `<div class="kopf"><h1>Kalender</h1>${istTrainer() ? '<button class="btn primary" data-act="terminNeu">+ Termin</button>' : ''}</div>
     <section class="karte">
       <div class="kal-kopf"><button class="btn klein" data-act="kalMonat" data-n="-1" aria-label="Vorheriger Monat">‹</button><h2>${MONATE[m - 1]} ${j}</h2><button class="btn klein" data-act="kalMonat" data-n="1" aria-label="Nächster Monat">›</button><button class="btn klein" data-act="kalHeute">Heute</button></div>
-      <div class="kal-filter"><label>Meisterschaften <select data-act="kalEbene">${option('region', 'Hessen und Deutschland', kalEbene)}${option('alle', 'Alle', kalEbene)}${Object.entries(EBENEN).filter(([k]) => MEISTERSCHAFTEN.some(x => x.ebene === k)).map(([k, v]) => option(k, v.name, kalEbene)).join('')}${option('keine', 'Ausblenden', kalEbene)}</select></label>
+      <div class="kal-filter"><label>Meisterschaften <select data-act="kalEbene">${option('alle', 'Alle', kalEbene)}${Object.entries(EBENEN).filter(([k]) => MEISTERSCHAFTEN.some(x => x.ebene === k)).map(([k, v]) => option(k, v.name, kalEbene)).join('')}${option('keine', 'Ausblenden', kalEbene)}</select></label>
       <label>Altersklasse <select data-act="kalAk">${u.rolle === 'athlet' ? option('meine', 'Meine', kalAk) : ''}${['alle', 'U14', 'U16', 'U18', 'U20', 'U23', 'Aktive', 'Senioren'].map(a => option(a, a === 'alle' ? 'Alle' : a, kalAk)).join('')}</select></label></div>
       <div class="kal-wt">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span>${t}</span>`).join('')}</div>
       <div class="kal-gitter">${zellen}</div>

@@ -188,7 +188,6 @@ Der Urlaubsort muss in Koordinaten umgewandelt werden. Dafür reicht eine mitgel
 |---|---|---|---|
 | LADV Public API 2.014 | Ausschreibungen, Fristen, Koordinaten, Wettbewerbe, Dateien, Athletendaten | Schnittstelle mit Schlüssel | Zugang anfragen |
 | HLV-Rahmenterminplan | Hessische Meisterschaften | PDF, Übernahme mit Prüfung | 2027 übernommen |
-| BW-Rahmenterminplan und BW-Meisterschaftskalender | Württembergische, Baden-Württembergische und Süddeutsche Meisterschaften | PDF und Webseite, Übernahme mit Prüfung. Kalenderdatei nur je Termin, kein Abo gefunden | 2027 übernommen, Stand 17.12.2026 |
 | leichtathletik.de | DM-Termine, Wettkampfkalender | Link und Übernahme von Hand | Kein Kalenderexport gefunden, DLV anfragen |
 | handball.net | Spielpläne je Mannschaft | Kalender-Abo | Stufe 5 |
 | Weitere Verbände | je Sportart | Kalender-Abo, falls angeboten | Einzeln prüfen |
