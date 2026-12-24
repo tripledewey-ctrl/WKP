@@ -13,7 +13,10 @@ Eine Teamseite für Leichtathletik, angelehnt an Spond: Termine mit Zu-/Absage, 
 - **Chat pro Termin**
 - **„Meine“-Übersicht**: offene Antworten, offene Meldefristen, eigene Starts; für Trainer eine Wettkampfübersicht
 
-- **Infos & Ergebnisse**: die wichtigsten Seiten für Wiesbaden, Hessen (HLV, LADV), Deutschland (DLV) und DLV-Jugend mit Kurzbeschreibung, dazu alle Hessischen und Deutschen Meisterschaften 2027 mit Filter nach Altersklasse. Trainer übernehmen eine Meisterschaft mit einem Tipp als Termin und können eigene Links ergänzen. Die Daten stehen in `public/infos.js` (Stand 21.12.2026) und lassen sich dort pflegen.
+- **Kalender**: Monatsansicht mit Teamterminen, Meldeschluss und offiziellen Meisterschaften, filterbar nach Verband und Altersklasse. Mehrtägige Wettkämpfe erscheinen an jedem Tag.
+- **Kalenderdatei (ICS)**: einzelne oder alle kommenden Termine für Google, Apple oder Outlook. Die Datei enthält nur eigene Meldungen, keine Namen anderer. Sie ist eine Momentaufnahme, ein Abo mit automatischen Änderungen braucht einen Server.
+- **Wettkämpfe in der Nähe**: Zeitraum, Ort und Umkreis eingeben, z. B. für die Urlaubsplanung. Gerechnet wird auf dem Gerät per Luftlinie mit der Ortsliste in `public/kalender.js`.
+- **Infos & Ergebnisse**: die wichtigsten Seiten für Wiesbaden (Wiesbadener Leichtathletik Verein, Kreis), Hessen (HLV, LADV), Württemberg (Verband, BW-Leichtathletik), Deutschland (DLV) und DLV-Jugend mit Kurzbeschreibung, dazu die Hessischen, Württembergischen, Baden-Württembergischen, Süddeutschen und Deutschen Meisterschaften 2027 mit Filter nach Altersklasse. Trainer übernehmen eine Meisterschaft mit einem Tipp als Termin und können eigene Links ergänzen. Die Daten stehen in `public/infos.js` (Stand 21.12.2026, Württemberg 24.12.2026) und lassen sich dort pflegen.
 - **Ergebnisse**: Nach dem Wettkampf tragen Trainer Leistung und Platz ein. Athleten sehen ihre Ergebnisse und automatisch ihre Bestleistungen. Pro Termin lassen sich Links zur Ausschreibung und zur offiziellen Ergebnisliste hinterlegen.
 
 ## Rollen und Sichtbarkeit
@@ -23,14 +26,14 @@ Anmeldung per persönlichem **Zugangscode** (vergibt der Admin unter *Team*).
 | | Admin | Trainer | Athlet/in |
 |---|---|---|---|
 | Termine anlegen/ändern, Staffeln besetzen, für andere melden | ✓ | ✓ | – |
-| Mitglieder und Zugangscodes verwalten, Einstellungen, Import | ✓ | – | – |
+| Mitglieder und Zugangscodes verwalten, Einstellungen, Export und Import | ✓ | – | – |
 | Sieht Athleten | alle | nur seine Trainingsgruppen (leer = alle) | nur sich selbst |
 | Teilnehmerliste | Namen | Namen (eigene Gruppen) | nur Anzahl + Trainer |
-| Meldeliste | komplett | eigene Gruppen | nur eigene Meldung |
+| Meldeliste (auch als CSV) | komplett | eigene Gruppen | nur eigene Meldung |
 | Staffeln | alle | alle | nur eigene; Partnernamen nur, wenn der Admin das erlaubt |
 | Chat | alles | alles | eigene Nachrichten + Trainer-Nachrichten (Athleten schreiben nur an die Trainer) |
 
-**Wichtig:** Die Seite läuft komplett im Browser, die Daten liegen im `localStorage` des jeweiligen Geräts. Die Rollen trennen die Ansicht, sind aber kein Schutz gegen jemanden, der die Daten-Datei oder die Browser-Entwicklertools öffnet. Für echte Trennung zwischen mehreren Geräten braucht es ein Backend (z. B. Supabase oder Firebase mit Zeilen-Rechten). Den JSON-Export nur an Trainer weitergeben, er enthält alle Zugangscodes.
+**Wichtig:** Die Seite läuft komplett im Browser, die Daten liegen im `localStorage` des jeweiligen Geräts. Die Rollen trennen die Ansicht, sind aber kein Schutz gegen jemanden, der die Daten-Datei oder die Browser-Entwicklertools öffnet. Für echte Trennung zwischen mehreren Geräten braucht es ein Backend (z. B. Supabase oder Firebase mit Zeilen-Rechten). Den JSON-Export kann nur der Admin erstellen. Er enthält alle Zugangscodes und sollte nicht weitergegeben werden.
 
 ## Demo
 
@@ -38,7 +41,7 @@ Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `SPRINT` (
 
 ## Lokal starten
 
-`public/index.html` im Browser öffnen, oder `python3 -m http.server -d public`.
+`public/index.html` im Browser öffnen, oder `python3 -m http.server -d public`. Tests: `npm test`.
 
 ## Android-App (APK)
 

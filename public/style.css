@@ -198,3 +198,36 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .erg.platz { width: 3rem; }
 .kopf select { font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--linie); border-radius: 9px; padding: .35rem .5rem; }
 .tabbar a { font-size: .7rem; }
+/* Kalender */
+.kal-kopf { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+.kal-kopf h2 { flex: 1; margin: 0; font-size: 1.15rem; text-align: center; }
+.kal-kopf .btn { min-height: 38px; min-width: 38px; justify-content: center; }
+.kal-filter { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .7rem; font-size: .85rem; }
+.kal-filter select { font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--linie); border-radius: 9px; padding: .3rem .4rem; }
+.kal-wt, .kal-gitter { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.kal-wt span { text-align: center; font-size: .75rem; color: var(--muted); font-weight: 600; padding-bottom: .2rem; }
+.kal-tag { font: inherit; color: var(--text); background: var(--bg); border: 2px solid transparent; border-radius: 9px; min-height: 76px; padding: .2rem; cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: left; overflow: hidden; }
+.kal-tag.fremd { opacity: .45; }
+.kal-tag.aktiv { border-color: var(--gruen-h); }
+.kal-tag .nr { font-size: .82rem; line-height: 1.5rem; width: 1.5rem; text-align: center; }
+.kal-tag.heute .nr { background: var(--gruen-h); color: #fff; border-radius: 50%; font-weight: 700; }
+.kal-eintraege { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+.kal-e { font-size: .68rem; line-height: 1.3; padding: 0 .25rem; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--grau-bg); }
+.kal-e.wettkampf { background: var(--blau-bg); color: var(--blau); }
+.kal-e.training { background: var(--gruen-bg); color: var(--gruen-h); }
+.kal-e.frist { background: var(--rot-bg); color: var(--rot); }
+.kal-e.offiziell { background: var(--gelb-bg); color: var(--gelb); }
+.kal-mehr { font-size: .68rem; color: var(--muted); padding-left: .25rem; }
+.kal-punkt { display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--grau); }
+.kal-punkt.wettkampf { background: var(--blau); } .kal-punkt.training { background: var(--gruen-h); }
+.kal-punkt.frist { background: var(--rot); border-radius: 2px; } .kal-punkt.offiziell { background: #e0a800; }
+.kal-legende { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .7rem; font-size: .8rem; color: var(--muted); }
+.kal-legende span { display: inline-flex; align-items: center; gap: .35rem; }
+@media (max-width: 560px) {
+  .kal-tag { min-height: 52px; align-items: center; }
+  .kal-eintraege { flex-direction: row; justify-content: center; gap: 3px; }
+  .kal-e { width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; flex: 0 0 auto; }
+  .kal-e.wettkampf { background: var(--blau); } .kal-e.training { background: var(--gruen-h); }
+  .kal-e.frist { background: var(--rot); border-radius: 1px; } .kal-e.offiziell { background: #e0a800; } .kal-e.sonstiges { background: var(--grau); }
+  .kal-mehr { display: none; }
+}
