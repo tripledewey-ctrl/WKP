@@ -1,6 +1,6 @@
 {
   "appId": "de.lateam.app",
-  "appName": "LA-Team",
+  "appName": "WKP",
   "webDir": "public",
   "android": { "allowMixedContent": false }
 }

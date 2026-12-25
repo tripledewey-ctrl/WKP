@@ -1,4 +1,4 @@
-# LA-Team – Termine, Meldungen, Staffeln
+# WKP – Termine, Meldungen, Staffeln
 
 Eine Teamseite für Leichtathletik, angelehnt an Spond: Termine mit Zu-/Absage, Meldefristen, Disziplin-Meldungen und Staffelbesetzung. Reines HTML/CSS/JavaScript ohne Build-Schritt, die Seite liegt in `public/`.
 
@@ -54,7 +54,7 @@ Mac, App Store und Apple-Entwicklerkonto sind nicht nötig: Seite in Safari öff
 
 ## Android-App (APK)
 
-**Download:** [LA-Team.apk (neueste Version)](https://github.com/tripledewey-ctrl/WKP/releases/latest/download/LA-Team.apk)
+**Download:** [WKP.apk (neueste Version)](https://github.com/tripledewey-ctrl/WKP/releases/latest/download/WKP.apk)
 Auf dem Handy herunterladen, öffnen und „Installation aus unbekannten Quellen“ erlauben. Neue Versionen lassen sich einfach drüber installieren, die Daten bleiben erhalten.
 
 Die App ist mit [Capacitor](https://capacitorjs.com) gebaut: Der Ordner `public/` ist die komplette App, `android/` ist ein normales Android-Studio-Projekt drumherum. Exporte (CSV, JSON) öffnen in der App das Teilen-Menü.
