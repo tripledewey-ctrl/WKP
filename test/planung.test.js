@@ -37,6 +37,8 @@ test('Erinnerung mit Alarm, nie in der Vergangenheit, ohne Namen', () => {
 test('Demo: Verweise stimmen, Personen sind als Beispiel erkennbar', () => {
   const d = p.demoDaten(), ids = d.members.map(m => m.id);
   d.members.forEach(m => { assert.match(m.name, / (Beispiel|Muster|Probe|Demo|Test)$/); assert.ok(!m.betreuer || ids.includes(m.betreuer)); });
+  const tim = d.members.find(m => m.id === 'm14');
+  if (tim.jahrgang === 2012) assert.deepEqual([...d.vormerkungen.m14], [...p.msPassend(tim, heute)].map(p.msKey), 'Jahresplan vollständig');
   assert.equal(new Set(d.members.map(m => m.code)).size, ids.length);
   Object.entries(d.vormerkungen).forEach(([mid, l]) => { assert.ok(ids.includes(mid)); l.forEach(k => assert.ok(p.MEISTERSCHAFTEN.some(m => p.msKey(m) === k), k)); });
 });

@@ -67,9 +67,11 @@ function demoDaten() {
     ['t1', 'Sabine Muster', jahr - 44, 'w', 'admin', '', 'ADMIN'],
     ['t2', 'Michael Beispiel', jahr - 51, 'm', 'trainer', '', 'TRAINER'],
     ['m13', 'Nils Muster', jahr - 14, 'm', 'athlet', 'Sprung', 'NILS14'],
+    ['m14', 'Tim Probe', jahr - 15, 'm', 'athlet', 'Sprung', 'TIM15'],
     ['t3', 'Ninja Beispiel', jahr - 39, 'w', 'trainer', '', 'NINJA']
   ].map(([id, name, jahrgang, geschlecht, rolle, gruppe, code, verein = 'wlv']) => ({ id, name, jahrgang, geschlecht, rolle, gruppe, code, verein }));
   Object.assign(members.find(m => m.id === 'm13'), { betreuer: 't3', disziplinen: ['Weitsprung', 'Mehrfachsprung'] });
+  Object.assign(members.find(m => m.id === 'm14'), { betreuer: 't3', disziplinen: ['Weitsprung', 'Dreisprung', 'Mehrfachsprung'] });
 
   const e1 = { id: 'e1', typ: 'wettkampf', titel: 'Kreismeisterschaften Halle', ort: 'Leichtathletikhalle Kreisstadt',
     ...tag(12, '09:30'), meldeschluss: tag(4).date, maxDisziplinen: 3,
@@ -112,7 +114,10 @@ function demoDaten() {
         { id: 's2', disziplin: '4×100 m', klasse: 'MJ U18', name: 'Staffel I', laeufer: ['m6', 'm8', '', 'm7'], ersatz: [] }
       ]
     },
-    vormerkungen: { m13: ['2027-01-23|Hessische Hallenmeisterschaften Jugend U20/U16'] },
+    vormerkungen: { m13: ['2027-01-23|Hessische Hallenmeisterschaften Jugend U20/U16'],
+      // fertiger Jahresplan bis zur DM U16
+      m14: ['2027-01-23|Hessische Hallenmeisterschaften Jugend U20/U16', '2027-05-08|Hessische Meisterschaften Block U14/U16',
+        '2027-05-29|Hessische Meisterschaften Jugend U20/U16', '2027-06-26|SDM Aktive/U16', '2027-07-09|DM U16/U23'] },
     kommentare: {
       e1: [{ von: 't1', text: 'Bitte bis Meldeschluss eintragen, danach melde ich gesammelt beim Kreis.', ts: Date.now() - 86400000 },
         { von: 'm1', text: 'Kann ich statt Weitsprung auch Hochsprung machen?', ts: Date.now() - 3600000 }]
