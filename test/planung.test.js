@@ -27,11 +27,11 @@ test('Nur passende Disziplingruppen, keine Mannschaftstermine', () => {
   p.MEISTERSCHAFTEN.forEach(m => { (m.nur || []).forEach(g => assert.ok(gruppen.includes(g), g)); Object.values(m.sprung || {}).flat().forEach(d => assert.ok(p.DISZIPLINEN.Sprung.includes(d), d)); });
 });
 test('Erinnerung mit Alarm, nie in der Vergangenheit, ohne Namen', () => {
-  const a = { ...springer(14), name: 'Nina Beispiel' }, hhm = p.MEISTERSCHAFTEN.find(m => m.titel.includes('Hallenmeisterschaften Jugend U20/U16'));
+  const a = { ...springer(14), name: 'Ninja Beispiel' }, hhm = p.MEISTERSCHAFTEN.find(m => m.titel.includes('Hallenmeisterschaften Jugend U20/U16'));
   assert.equal(p.erinnerungAm(hhm), '2027-01-02');
   const ics = p.icsDatei(p.planIcs([hhm], a, heute, 'NB')).replace(/\r\n /g, '');
   assert.ok(ics.includes('DTSTART;VALUE=DATE:20270102') && ics.includes('BEGIN:VALARM\r\nACTION:DISPLAY') && ics.includes('TRIGGER:PT9H\r\nEND:VALARM\r\nEND:VEVENT'));
-  assert.ok(ics.includes('(NB)') && !ics.includes('Nina') && ics.includes('Geplant: Weitsprung\\, Mehrfachsprung'));
+  assert.ok(ics.includes('(NB)') && !ics.includes('Ninja') && ics.includes('Geplant: Weitsprung\\, Mehrfachsprung'));
   assert.equal(p.planIcs([hhm], a, '2027-01-10')[0].date, '2027-01-11');
 });
 test('Demo: Verweise stimmen, Personen sind als Beispiel erkennbar', () => {

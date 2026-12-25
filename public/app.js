@@ -173,7 +173,7 @@ function viewWerBistDu() {
     <button class="btn primary">Anmelden</button></form>
     ${S.members.length ? '' : '<p>Noch keine Mitglieder angelegt. <button class="btn" data-act="ersterTrainer">Als Admin starten</button></p>'}
     ${S.team.demo ? `<details class="demo-codes"><summary>Demo-Zugänge</summary><p class="muted klein">Nur in den Demo-Daten sichtbar.</p><ul>
-      <li><code>ADMIN</code> Admin (sieht alles)</li><li><code>TRAINER</code> Trainer (eigener Verein und Partner)</li><li><code>SPRUNG</code> Trainerin, betreut eine Springerin</li><li><code>NINA14</code> Athletin (Weit- und Mehrfachsprung)</li>
+      <li><code>ADMIN</code> Admin (sieht alles)</li><li><code>TRAINER</code> Trainer (eigener Verein und Partner)</li><li><code>SPRUNG</code> Trainerin, betreut eine Springerin</li><li><code>NINJA14</code> Athletin (Weit- und Mehrfachsprung)</li>
       <li><code>LENA15</code> Athletin (Sprint)</li><li><code>HANNAH15</code> Athletin (Lauf)</li><li><code>JONAS16</code> Athlet (Sprint)</li></ul></details>` : ''}
   </section>${istIOS() ? installHilfe() : ''}`;
 }
