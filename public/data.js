@@ -66,8 +66,8 @@ function demoDaten() {
     ['m12', 'Clara Muster', jahr - 12, 'w', 'athlet', 'Lauf', 'CLARA12'],
     ['t1', 'Sabine Muster', jahr - 44, 'w', 'admin', '', 'ADMIN'],
     ['t2', 'Michael Beispiel', jahr - 51, 'm', 'trainer', '', 'TRAINER'],
-    ['m13', 'Ninja Beispiel', jahr - 14, 'w', 'athlet', 'Sprung', 'NINJA14'],
-    ['t3', 'Katrin Probe', jahr - 39, 'w', 'trainer', '', 'SPRUNG']
+    ['m13', 'Nils Muster', jahr - 14, 'm', 'athlet', 'Sprung', 'NILS14'],
+    ['t3', 'Ninja Beispiel', jahr - 39, 'w', 'trainer', '', 'NINJA']
   ].map(([id, name, jahrgang, geschlecht, rolle, gruppe, code, verein = 'wlv']) => ({ id, name, jahrgang, geschlecht, rolle, gruppe, code, verein }));
   Object.assign(members.find(m => m.id === 'm13'), { betreuer: 't3', disziplinen: ['Weitsprung', 'Mehrfachsprung'] });
 

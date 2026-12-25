@@ -40,7 +40,7 @@ Anmeldung per persönlichem **Zugangscode** (vergibt der Admin unter *Team*).
 
 ## Demo
 
-Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `TRAINER`, `SPRUNG` (Trainerin, betreut eine Springerin), `NINJA14` (Weit- und Mehrfachsprung), `LENA15`, `HANNAH15`, `JONAS16` (Athleten). Unter *Mehr → Alles löschen & neu starten* beginnt man mit einem leeren Team.
+Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `TRAINER`, `NINJA` (Trainer, betreut einen Springer), `NILS14` (Weit- und Mehrfachsprung), `LENA15`, `HANNAH15`, `JONAS16` (Athleten). Unter *Mehr → Alles löschen & neu starten* beginnt man mit einem leeren Team.
 
 ## Lokal starten
 
