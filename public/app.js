@@ -155,7 +155,7 @@ function viewWerBistDu() {
     ${S.team.demo ? `<details class="demo-codes"><summary>Demo-Zugänge</summary><p class="muted klein">Nur in den Demo-Daten sichtbar.</p><ul>
       <li><code>ADMIN</code> Admin (Cheftrainerin, sieht alles)</li><li><code>SPRINT</code> Trainer Gruppe Sprint</li><li><code>LAUF</code> Trainerin Gruppen Lauf &amp; Wurf</li>
       <li><code>LENA15</code> Athletin (Sprint)</li><li><code>HANNAH15</code> Athletin (Lauf)</li><li><code>JONAS16</code> Athlet (Sprint)</li></ul></details>` : ''}
-  </section>`;
+  </section>${istIOS() ? installHilfe() : ''}`;
 }
 
 let filter = 'alle';
@@ -453,7 +453,7 @@ function viewEinstellungen() {
   const u = ich();
   const profil = `<section class="karte"><h3>Mein Zugang</h3><p>${avatar(u, true)} <b>${esc(u.name)}</b> · ${ROLLEN[u.rolle]}${u.gruppe ? ' · Gruppe ' + esc(u.gruppe) : ''}</p>
     <p class="muted klein">Rollen: <b>Admin</b> verwaltet Mitglieder, Zugangscodes und Einstellungen und sieht alles. <b>Trainer</b> legen Termine an, melden, besetzen Staffeln und sehen die Athleten ihrer Gruppen. <b>Athleten</b> sehen nur ihre eigenen Antworten, Meldungen und Staffeln sowie die Trainer.</p>
-    <button class="btn" data-act="abmelden">Abmelden</button></section>`;
+    <button class="btn" data-act="abmelden">Abmelden</button></section>${installHilfe()}`;
   if (!istTrainer()) return `<div class="kopf"><h1>Mehr</h1></div>${profil}`;
   return `<div class="kopf"><h1>Mehr</h1></div>${profil}
     ${istAdmin() ? `<section class="karte"><h3>Team</h3><form data-form="team" class="formular">
@@ -639,7 +639,7 @@ const AKTIONEN = {
 function mitgliedAusForm(fd) { return { name: fd.get('name').trim(), jahrgang: Number(fd.get('jahrgang')), geschlecht: fd.get('geschlecht'), rolle: fd.get('rolle'), gruppe: fd.get('gruppe').trim(), code: fd.get('code').trim().toUpperCase() }; }
 function codeFrei(code, id) { return !S.members.some(m => m.id !== id && (m.code || '').toUpperCase() === code.toUpperCase()); }
 
-/* Im Browser: normaler Download. In der Android-App: Datei speichern und über das Teilen-Menü weitergeben. */
+/* Im Browser: normaler Download, auf dem iPhone das Teilen-Menü. In der Android-App: Datei speichern und über das Teilen-Menü weitergeben. */
 async function download(name, inhalt, typ) {
   const cap = window.Capacitor;
   if (cap?.isNativePlatform?.()) {
@@ -650,6 +650,7 @@ async function download(name, inhalt, typ) {
     } catch (e) { if (!/cancel/i.test(String(e?.message))) toast('Export fehlgeschlagen: ' + (e?.message || e)); }
     return;
   }
+  if (await dateiTeilen(name, inhalt, typ)) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

@@ -3,15 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>LA-Team – Termine, Meldungen, Staffeln</title>
+  <title>WKP – Termine, Meldungen, Staffeln</title>
   <meta name="claude:search" content="Teamseite für einen Leichtathletikverein, ähnlich Spond. Trainer legen Wettkämpfe und Trainings an, Athleten sagen zu oder ab und melden sich mit Bestleistung für Disziplinen bis zum Meldeschluss. Trainer besetzen Staffeln mit Laufpositionen und Ersatz und exportieren die Meldeliste. Anmeldung per Zugangscode mit Rollen Admin, Trainer und Athlet.">
-  <meta name="theme-color" content="#0f5132">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>">
+  <meta name="theme-color" content="#095bac">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WKP">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/wkp.svg">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <a href="#/termine" class="brand"><span class="logo">🏃</span><span id="teamName">LA-Team</span></a>
+    <a href="#/termine" class="brand"><img class="logo" src="icons/wkp.svg" alt="WKP" width="34" height="34"><span id="teamName">LA-Team</span></a>
     <button id="userBtn" class="user-btn" type="button" aria-label="Benutzer wechseln"></button>
   </header>
 
@@ -32,6 +37,7 @@
   <script src="data.js"></script>
   <script src="infos.js"></script>
   <script src="kalender.js"></script>
+  <script src="pwa.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

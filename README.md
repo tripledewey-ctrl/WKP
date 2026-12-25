@@ -43,6 +43,15 @@ Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `SPRINT` (
 
 `public/index.html` im Browser öffnen, oder `python3 -m http.server -d public`. Tests: `npm test`.
 
+## iPhone (Web-App)
+
+Mac, App Store und Apple-Entwicklerkonto sind nicht nötig: Seite in Safari öffnen, **Teilen → Zum Home-Bildschirm**. Die Anleitung steht auch in der App (Anmeldeseite auf dem iPhone und *Mehr*).
+
+- `public/manifest.webmanifest` und `public/icons/`: Name, Farbe und Logo „WKP“
+- `public/sw.js`: Start ohne Netz. Mit Netz kommt immer die neueste Fassung. Neue Dateien dort in `DATEIEN` eintragen, `npm test` prüft das.
+- `public/pwa.js`: Installationshilfe und Teilen-Menü für CSV, Kalenderdatei und JSON auf dem iPhone
+- Die installierte App hat auf dem iPhone einen eigenen Datenspeicher, getrennt von Safari. Umzug: *Mehr → Daten exportieren*, dann in der App importieren.
+
 ## Android-App (APK)
 
 **Download:** [LA-Team.apk (neueste Version)](https://github.com/tripledewey-ctrl/WKP/releases/latest/download/LA-Team.apk)
