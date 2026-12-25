@@ -18,7 +18,8 @@ const ORTE = {
   'Stuttgart': [48.78, 9.18], 'Trier': [49.75, 6.64], 'Tübingen': [48.52, 9.06], 'Tuttlingen': [47.98, 8.82], 'Ulm': [48.40, 9.99], 'Walldorf': [49.31, 8.64],
   'Wassenberg': [51.10, 6.15], 'Weingarten': [47.81, 9.64], 'Weinstadt': [48.81, 9.38], 'Wiesbaden': [50.08, 8.24], 'Würzburg': [49.79, 9.95],
   'Zell am Harmersbach': [48.35, 8.07], 'Brackenheim': [49.08, 9.07], 'Essingen': [48.81, 10.03], 'Frickenhausen': [48.59, 9.36],
-  'Helmsheim': [49.10, 8.63], 'Selters': [50.33, 8.28], 'Waldkirch': [48.09, 7.96]
+  'Helmsheim': [49.10, 8.63], 'Selters': [50.33, 8.28], 'Frankenberg': [51.06, 8.80], 'Eppstein': [50.14, 8.39], 'Schlüchtern': [50.35, 9.53], 'Fränkisch-Crumbach': [49.75, 8.86],
+  'Kelsterbach': [50.06, 8.53], 'Willingen': [51.29, 8.61], 'Meißner': [51.21, 9.93], 'Bruchköbel': [50.18, 8.92], 'Aichach': [48.46, 11.13], 'Waldkirch': [48.09, 7.96]
 };
 
 const ortNorm = t => String(t || '').toLocaleLowerCase('de').trim();
@@ -40,6 +41,7 @@ function entfernungKm(a, b) {
 
 /* Meisterschaften ohne Altersklasse in der Quelle passen zu jedem Filter, damit nichts still verschwindet. */
 const akPasst = (m, klasse) => klasse === 'alle' || !m.ak.length || m.ak.includes(klasse);
+const AK_FILTER = ['alle', 'U12', 'U14', 'U16', 'U18', 'U20', 'U23', 'Aktive', 'Senioren'];
 const akText = m => m.ak.length ? m.ak.join(', ') : 'siehe Ausschreibung';
 
 const isoTag = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -83,10 +85,10 @@ const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
   'BEGIN:STANDARD', 'DTSTART:19961027T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'END:STANDARD',
   'END:VTIMEZONE'];
 
-/* termine: [{ uid, titel, date, bis, time, stunden, ort, text, url, sicher }] */
+/* termine: [{ uid, titel, date, bis, time, stunden, ort, text, url, sicher, alarm }], alarm relativ zum Beginn: 'PT9H' = am Tag um 9 Uhr, '-PT39H' = zwei Tage vorher um 9 Uhr */
 function icsDatei(termine, jetzt = new Date()) {
   const stempel = jetzt.toISOString().replace(/[-:]|\.\d+/g, ''), tag = iso => iso.replace(/-/g, '');
-  const z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LA-Team//Kalender//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...ICS_ZONE];
+  const z = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WKP//Kalender//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...ICS_ZONE];
   termine.forEach(t => {
     const ganztags = !t.time || endeVon(t) !== t.date;
     z.push('BEGIN:VEVENT', `UID:${t.uid}@de.lateam.app`, `DTSTAMP:${stempel}`);
@@ -96,7 +98,9 @@ function icsDatei(termine, jetzt = new Date()) {
     if (t.ort) z.push(`LOCATION:${icsText(t.ort)}`);
     if (t.text) z.push(`DESCRIPTION:${icsText(t.text)}`);
     if (/^https?:\/\//.test(t.url || '')) z.push(`URL:${t.url.replace(/\s/g, '')}`);
-    z.push(`STATUS:${t.sicher ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
+    z.push(`STATUS:${t.sicher ? 'CONFIRMED' : 'TENTATIVE'}`);
+    if (t.alarm) z.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(t.titel)}`, `TRIGGER:${t.alarm}`, 'END:VALARM');
+    z.push('END:VEVENT');
   });
   z.push('END:VCALENDAR');
   return z.map(icsFalten).join('\r\n') + '\r\n';
@@ -114,7 +118,7 @@ function icsTermine(events) {
       url: e.ausschreibungLink, sicher: antwortVon(e.id, S.currentUser) === 'ja',
       text: [mehrtaegig && e.time ? `Beginn am ersten Tag: ${e.time} Uhr` : '', meine.length ? `Meine Disziplinen: ${meine.join(', ')}` : '', e.info].filter(Boolean).join('\n') };
     return e.meldeschluss && !meldeschlussVorbei(e)
-      ? [haupt, { uid: `${e.id}-meldeschluss`, titel: `Meldeschluss: ${e.titel}`, date: e.meldeschluss, url: e.ausschreibungLink, sicher: true }] : [haupt];
+      ? [haupt, { uid: `${e.id}-meldeschluss`, titel: `Meldeschluss: ${e.titel}`, date: e.meldeschluss, url: e.ausschreibungLink, sicher: true, alarm: '-PT39H' }] : [haupt];
   });
 }
 const meineKommenden = () => S.events.filter(e => !vorbei(e) && antwortVon(e.id, S.currentUser) !== 'nein').sort((a, b) => a.date.localeCompare(b.date));
@@ -147,11 +151,11 @@ function viewKalender() {
   return `<div class="kopf"><h1>Kalender</h1>${istTrainer() ? '<button class="btn primary" data-act="terminNeu">+ Termin</button>' : ''}</div>
     <section class="karte">
       <div class="kal-kopf"><button class="btn klein" data-act="kalMonat" data-n="-1" aria-label="Vorheriger Monat">‹</button><h2>${MONATE[m - 1]} ${j}</h2><button class="btn klein" data-act="kalMonat" data-n="1" aria-label="Nächster Monat">›</button><button class="btn klein" data-act="kalHeute">Heute</button></div>
-      <div class="kal-filter"><label>Meisterschaften <select data-act="kalEbene">${option('alle', 'Alle', kalEbene)}${Object.entries(EBENEN).filter(([k]) => MEISTERSCHAFTEN.some(x => x.ebene === k)).map(([k, v]) => option(k, v.name, kalEbene)).join('')}${option('keine', 'Ausblenden', kalEbene)}</select></label>
-      <label>Altersklasse <select data-act="kalAk">${u.rolle === 'athlet' ? option('meine', 'Meine', kalAk) : ''}${['alle', 'U14', 'U16', 'U18', 'U20', 'U23', 'Aktive', 'Senioren'].map(a => option(a, a === 'alle' ? 'Alle' : a, kalAk)).join('')}</select></label></div>
+      <div class="kal-filter"><label>Offizielle Termine <select data-act="kalEbene">${option('alle', 'Alle', kalEbene)}${Object.entries(EBENEN).filter(([k]) => MEISTERSCHAFTEN.some(x => x.ebene === k)).map(([k, v]) => option(k, v.name, kalEbene)).join('')}${option('keine', 'Ausblenden', kalEbene)}</select></label>
+      <label>Altersklasse <select data-act="kalAk">${u.rolle === 'athlet' ? option('meine', 'Meine', kalAk) : ''}${AK_FILTER.map(a => option(a, a === 'alle' ? 'Alle' : a, kalAk)).join('')}</select></label></div>
       <div class="kal-wt">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span>${t}</span>`).join('')}</div>
       <div class="kal-gitter">${zellen}</div>
-      <div class="kal-legende"><span><i class="kal-punkt wettkampf"></i>Wettkampf</span><span><i class="kal-punkt training"></i>Training</span><span><i class="kal-punkt frist"></i>Meldeschluss</span><span><i class="kal-punkt offiziell"></i>Meisterschaft</span></div>
+      <div class="kal-legende"><span><i class="kal-punkt wettkampf"></i>Wettkampf</span><span><i class="kal-punkt training"></i>Training</span><span><i class="kal-punkt frist"></i>Meldeschluss</span><span><i class="kal-punkt offiziell"></i>Offiziell</span></div>
     </section>
     <section class="karte"><h3>${datum(kalTag)}</h3>${f.length || l.length ? `<div class="liste">${f.map(e => `<a class="zeile" href="#/termin/${e.id}"><span class="kal-punkt frist"></span><span class="grow"><b>Meldeschluss: ${esc(e.titel)}</b></span></a>`).join('')}${l.map(e => kalZeile(e)).join('')}</div>` : '<p class="muted">Keine Termine an diesem Tag.</p>'}</section>
     ${naeheKarte()}
@@ -187,6 +191,6 @@ const KALENDER_AKTIONEN = {
   kalHeute: () => { kalTag = isoTag(new Date()); kalMonat = kalTag.slice(0, 7); ohneSprung(); },
   kalEbene: (d, el) => { kalEbene = el.value; ohneSprung(); },
   kalAk: (d, el) => { kalAk = el.value; ohneSprung(); },
-  icsAlle: () => { const l = meineKommenden(); if (!l.length) { toast('Keine kommenden Termine'); return; } download('LA-Team_Termine.ics', icsDatei(icsTermine(l)), 'text/calendar;charset=utf-8'); },
+  icsAlle: () => { const l = meineKommenden(); if (!l.length) { toast('Keine kommenden Termine'); return; } download('WKP_Termine.ics', icsDatei(icsTermine(l)), 'text/calendar;charset=utf-8'); },
   icsEiner: d => { const e = termin(d.id); if (e) download(`${e.titel.replace(/[^\p{L}\p{N}]+/gu, '_')}.ics`, icsDatei(icsTermine([e])), 'text/calendar;charset=utf-8'); }
 };

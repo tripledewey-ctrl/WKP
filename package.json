@@ -4,7 +4,7 @@
   "private": true,
   "description": "Leichtathletik-Teamseite als Web-App und Android-App",
   "scripts": {
-    "test": "node --test test/kalender.test.js test/pwa.test.js",
+    "test": "node --test test/kalender.test.js test/pwa.test.js test/vereine.test.js test/planung.test.js",
     "serve": "python3 -m http.server -d public 8080",
     "sync": "cap sync android",
     "apk": "cap sync android && cd android && ./gradlew assembleDebug"

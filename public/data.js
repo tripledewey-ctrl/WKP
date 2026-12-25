@@ -5,7 +5,7 @@ const DISZIPLINEN = {
   'Sprint': ['50 m', '60 m', '75 m', '100 m', '150 m', '200 m', '300 m', '400 m'],
   'Hürden': ['60 m Hürden', '80 m Hürden', '100 m Hürden', '110 m Hürden', '300 m Hürden', '400 m Hürden'],
   'Lauf': ['800 m', '1000 m', '1500 m', '2000 m', '3000 m', '5000 m', '10000 m', '2000 m Hindernis', '3000 m Hindernis'],
-  'Sprung': ['Hochsprung', 'Weitsprung', 'Dreisprung', 'Stabhochsprung'],
+  'Sprung': ['Hochsprung', 'Weitsprung', 'Dreisprung', 'Mehrfachsprung', 'Stabhochsprung'],
   'Wurf': ['Ballwurf', 'Kugelstoß', 'Diskuswurf', 'Speerwurf', 'Hammerwurf'],
   'Mehrkampf': ['Dreikampf', 'Vierkampf', 'Fünfkampf', 'Siebenkampf', 'Zehnkampf'],
   'Gehen': ['3000 m Gehen', '5000 m Gehen']
@@ -49,28 +49,31 @@ function demoDaten() {
   };
   // Jahrgänge so wählen, dass die Altersklassen zu den Demo-Wettkämpfen passen
   const jahr = Number(tag(20).date.slice(0, 4));
-  // [id, Name, Jahrgang, Geschlecht, Rolle, Trainingsgruppe(n), Zugangscode]
+  // [id, Name, Jahrgang, Geschlecht, Rolle, Trainingsgruppe, Zugangscode, Verein (sonst wlv)]. Alle Personen, Leistungen und Teamtermine sind erfunden,
+  // die Nachnamen absichtlich als Beispiel erkennbar. Keine echten Namen, Leistungen oder Wappen eintragen.
   const members = [
-    ['m1', 'Lena Hoffmann', jahr - 15, 'w', 'athlet', 'Sprint', 'LENA15'],
-    ['m2', 'Mia Schröder', jahr - 15, 'w', 'athlet', 'Sprint', 'MIA15'],
-    ['m3', 'Emma Wagner', jahr - 14, 'w', 'athlet', 'Sprint', 'EMMA14'],
-    ['m4', 'Hannah Becker', jahr - 15, 'w', 'athlet', 'Lauf', 'HANNAH15'],
-    ['m5', 'Sophie Klein', jahr - 14, 'w', 'athlet', 'Lauf', 'SOPHIE14'],
-    ['m6', 'Jonas Fischer', jahr - 16, 'm', 'athlet', 'Sprint', 'JONAS16'],
-    ['m7', 'Paul Weber', jahr - 17, 'm', 'athlet', 'Wurf', 'PAUL17'],
-    ['m8', 'Leon Meyer', jahr - 16, 'm', 'athlet', 'Sprint', 'LEON16'],
-    ['m9', 'Ben Schulz', jahr - 17, 'm', 'athlet', 'Wurf', 'BEN17'],
-    ['m10', 'Finn Koch', jahr - 16, 'm', 'athlet', 'Lauf', 'FINN16'],
-    ['m11', 'Noah Richter', jahr - 13, 'm', 'athlet', 'Sprint', 'NOAH13'],
-    ['m12', 'Clara Wolf', jahr - 12, 'w', 'athlet', 'Lauf', 'CLARA12'],
-    ['t1', 'Sabine Trainer', jahr - 44, 'w', 'admin', '', 'ADMIN'],
-    ['t2', 'Michael Coach', jahr - 51, 'm', 'trainer', 'Sprint', 'SPRINT'],
-    ['t3', 'Ute Lauf', jahr - 38, 'w', 'trainer', 'Lauf, Wurf', 'LAUF']
-  ].map(([id, name, jahrgang, geschlecht, rolle, gruppe, code]) => ({ id, name, jahrgang, geschlecht, rolle, gruppe, code }));
+    ['m1', 'Lena Beispiel', jahr - 15, 'w', 'athlet', 'Sprint', 'LENA15'],
+    ['m2', 'Mia Muster', jahr - 15, 'w', 'athlet', 'Sprint', 'MIA15'],
+    ['m3', 'Emma Probe', jahr - 14, 'w', 'athlet', 'Sprint', 'EMMA14', 'tvw'],
+    ['m4', 'Hannah Demo', jahr - 15, 'w', 'athlet', 'Lauf', 'HANNAH15'],
+    ['m5', 'Sophie Test', jahr - 14, 'w', 'athlet', 'Lauf', 'SOPHIE14', 'tvw'],
+    ['m6', 'Jonas Beispiel', jahr - 16, 'm', 'athlet', 'Sprint', 'JONAS16'],
+    ['m7', 'Paul Muster', jahr - 17, 'm', 'athlet', 'Wurf', 'PAUL17'],
+    ['m8', 'Leon Probe', jahr - 16, 'm', 'athlet', 'Sprint', 'LEON16'],
+    ['m9', 'Ben Demo', jahr - 17, 'm', 'athlet', 'Wurf', 'BEN17', 'tvw'],
+    ['m10', 'Finn Test', jahr - 16, 'm', 'athlet', 'Lauf', 'FINN16', 'lco'],
+    ['m11', 'Noah Beispiel', jahr - 13, 'm', 'athlet', 'Sprint', 'NOAH13'],
+    ['m12', 'Clara Muster', jahr - 12, 'w', 'athlet', 'Lauf', 'CLARA12'],
+    ['t1', 'Sabine Muster', jahr - 44, 'w', 'admin', '', 'ADMIN'],
+    ['t2', 'Michael Beispiel', jahr - 51, 'm', 'trainer', '', 'TRAINER'],
+    ['m13', 'Nina Beispiel', jahr - 14, 'w', 'athlet', 'Sprung', 'NINA14'],
+    ['t3', 'Katrin Probe', jahr - 39, 'w', 'trainer', '', 'SPRUNG']
+  ].map(([id, name, jahrgang, geschlecht, rolle, gruppe, code, verein = 'wlv']) => ({ id, name, jahrgang, geschlecht, rolle, gruppe, code, verein }));
+  Object.assign(members.find(m => m.id === 'm13'), { betreuer: 't3', disziplinen: ['Weitsprung', 'Mehrfachsprung'] });
 
   const e1 = { id: 'e1', typ: 'wettkampf', titel: 'Kreismeisterschaften Halle', ort: 'Leichtathletikhalle Kreisstadt',
     ...tag(12, '09:30'), meldeschluss: tag(4).date, maxDisziplinen: 3,
-    disziplinen: ['60 m', '60 m Hürden', 'Weitsprung', 'Hochsprung', 'Kugelstoß', '800 m'],
+    disziplinen: ['60 m', '60 m Hürden', 'Weitsprung', 'Mehrfachsprung', 'Hochsprung', 'Kugelstoß', '800 m'],
     info: 'Startpass mitbringen! Abfahrt 7:45 Uhr am Vereinsheim. Startgebühr 5 € pro Disziplin.' };
   const e2 = { id: 'e2', typ: 'wettkampf', titel: 'Regionsmeisterschaften Staffeln', ort: 'Stadion am See',
     ...tag(26, '13:00'), meldeschluss: tag(15).date, maxDisziplinen: 2,
@@ -84,19 +87,22 @@ function demoDaten() {
 
   return {
     version: 1,
-    team: { name: 'LG Musterstadt', saisonJahr: jahr, demo: true, staffelpartnerSichtbar: false },
+    vereine: VEREINE_START.map(v => ({ ...v })),
+    stg: [{ id: 'g1', name: 'StG Demo', vereine: ['wlv', 'tvw'], klassen: ['w14', 'm18'] }],
+    team: { name: 'WKP Demo-Team', verein: 'wlv', saisonJahr: jahr, demo: true, staffelpartnerSichtbar: false },
     currentUser: null,
     members,
     events: [e1, e2, e3, e4],
     antworten: {
-      e1: { m1: 'ja', m2: 'ja', m3: 'vielleicht', m4: 'ja', m5: 'nein', m6: 'ja', m7: 'ja', m8: 'ja' },
+      e1: { m1: 'ja', m2: 'ja', m3: 'vielleicht', m4: 'ja', m5: 'nein', m6: 'ja', m7: 'ja', m8: 'ja', m13: 'ja' },
       e2: { m1: 'ja', m2: 'ja', m3: 'ja', m4: 'ja', m5: 'ja', m6: 'ja', m7: 'ja', m8: 'ja', m9: 'ja', m10: 'vielleicht' },
       e3: { m1: 'ja', m6: 'ja', m11: 'ja', m12: 'nein' },
       e4: { m7: 'ja', m9: 'ja' }
     },
     meldungen: {
       e1: { m1: [{ d: '60 m', best: '8,12' }, { d: 'Weitsprung', best: '5,10' }], m2: [{ d: '60 m Hürden', best: '9,45' }],
-        m4: [{ d: '800 m', best: '2:31,8' }], m6: [{ d: '60 m', best: '7,61' }, { d: 'Kugelstoß', best: '11,20' }] },
+        m4: [{ d: '800 m', best: '2:31,8' }], m6: [{ d: '60 m', best: '7,61' }, { d: 'Kugelstoß', best: '11,20' }],
+        m13: [{ d: 'Weitsprung', best: '4,62' }, { d: 'Mehrfachsprung', best: '14,35' }] },
       e2: { m1: [{ d: '100 m', best: '12,95' }], m7: [{ d: '400 m', best: '53,40' }] },
       e4: { m7: [{ d: 'Diskuswurf', best: '32,10', ergebnis: '33,45', platz: '2' }], m9: [{ d: 'Kugelstoß', best: '12,05', ergebnis: '11,87', platz: '4' }] }
     },
@@ -106,6 +112,7 @@ function demoDaten() {
         { id: 's2', disziplin: '4×100 m', klasse: 'MJ U18', name: 'Staffel I', laeufer: ['m6', 'm8', '', 'm7'], ersatz: [] }
       ]
     },
+    vormerkungen: { m13: ['2027-01-23|Hessische Hallenmeisterschaften Jugend U20/U16'] },
     kommentare: {
       e1: [{ von: 't1', text: 'Bitte bis Meldeschluss eintragen, danach melde ich gesammelt beim Kreis.', ts: Date.now() - 86400000 },
         { von: 'm1', text: 'Kann ich statt Weitsprung auch Hochsprung machen?', ts: Date.now() - 3600000 }]

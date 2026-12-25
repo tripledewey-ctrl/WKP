@@ -51,7 +51,7 @@ test('Infos: Daten vollständig und eindeutig', () => {
     assert.ok(k.EBENEN[m.ebene]?.ausschreibungen && k.EBENEN[m.ebene].stand, m.titel); assert.match(m.von, /^2027-\d\d-\d\d$/);
     assert.ok(!m.bis || m.bis > m.von, m.titel); assert.ok(!keys.has(m.von + m.titel), m.titel); keys.add(m.von + m.titel);
   });
-  assert.equal(k.MEISTERSCHAFTEN.length, 23);
+  gleich(Object.fromEntries(Object.keys(k.EBENEN).map(e => [e, k.MEISTERSCHAFTEN.filter(m => m.ebene === e).length]).filter(x => x[1])), { wiesbaden: 2, hessen: 23, sued: 6, deutschland: 19 });
   assert.equal(new Set(k.QUELLEN.map(q => q.ebene + q.url)).size, k.QUELLEN.length);
   k.QUELLEN.forEach(q => { assert.ok(k.EBENEN[q.ebene]); assert.ok(q.url.startsWith('https://'), q.url); });
   const fehlt = [...new Set(k.MEISTERSCHAFTEN.map(m => m.ort).filter(o => !k.ortFinden(o)))]; console.log('Orte ohne Koordinaten:', fehlt.join(' | '));

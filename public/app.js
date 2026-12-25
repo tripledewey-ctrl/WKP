@@ -19,8 +19,12 @@ function laden() {
 }
 function normalisieren(d) {
   const leer = { links: [], team: { name: 'Mein Team', saisonJahr: new Date().getFullYear() }, members: [], events: [],
-    antworten: {}, meldungen: {}, staffeln: {}, kommentare: {}, currentUser: null };
-  return Object.assign(leer, d);
+    antworten: {}, meldungen: {}, staffeln: {}, kommentare: {}, currentUser: null, vereine: VEREINE_START.map(v => ({ ...v })), stg: [], vormerkungen: {} };
+  const s = Object.assign(leer, d);
+  // Daten aus älteren Fassungen kennen keine Vereine: alle gehören zum eigenen Verein
+  if (!s.vereine.some(v => v.id === s.team.verein)) s.team.verein = s.vereine[0].id;
+  s.members.forEach(m => { if (!s.vereine.some(v => v.id === m.verein)) m.verein = s.team.verein; });
+  return s;
 }
 function speichern() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
 
@@ -35,19 +39,23 @@ const ROLLEN = { admin: 'Admin', trainer: 'Trainer', athlet: 'Athlet/in' };
 const istStab = m => m && (m.rolle === 'trainer' || m.rolle === 'admin');
 const istTrainer = () => istStab(ich());
 const istAdmin = () => ich()?.rolle === 'admin';
-const gruppenListe = m => String(m?.gruppe || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+const verein = id => S.vereine.find(v => v.id === id);
+const meinVerein = () => ich()?.verein || S.team.verein;
+const istFremd = m => !!m && m.verein !== meinVerein();
+const vereinBadge = m => istFremd(m) ? ` <span class="badge fremd">${esc(verein(m.verein)?.kurz || '?')}</span>` : '';
 const nachName = (a, b) => a.name.localeCompare(b.name, 'de');
-/* Sichtbarkeit: Admin sieht alle, Trainer mit Gruppen nur ihre Gruppen, Athleten nur sich selbst */
+/* Sichtbarkeit: Admin sieht alle, Trainer den eigenen Verein, Vereine einer gemeinsamen StG und persönlich Betreute, Athleten nur sich selbst */
 function darfSehen(m) {
   const u = ich(); if (!m || !u) return false;
-  if (m.id === u.id || istStab(m)) return true;
-  if (u.rolle === 'admin') return true;
-  if (u.rolle === 'trainer') { const g = gruppenListe(u); return !g.length || gruppenListe(m).some(x => g.includes(x)); }
-  return false;
+  if (m.id === u.id || u.rolle === 'admin') return true;
+  if ((istStab(u) && m.betreuer === u.id) || (istStab(m) && u.betreuer === m.id)) return true;
+  const nah = m.verein === u.verein || sindPartner(S.stg, m.verein, u.verein);
+  if (istStab(m)) return nah;
+  return u.rolle === 'trainer' && nah;
 }
 const athleten = () => S.members.filter(m => m.rolle === 'athlet' && darfSehen(m)).sort(nachName);
 const sichtbareMitglieder = () => S.members.filter(darfSehen).sort(nachName);
-const trainerListe = () => S.members.filter(istStab).sort(nachName);
+const trainerListe = () => S.members.filter(m => istStab(m) && darfSehen(m)).sort(nachName);
 const termin = id => S.events.find(e => e.id === id);
 const eventJahr = e => Number((e.date || '').slice(0, 4)) || S.team.saisonJahr;
 const ak = (m, jahr = S.team.saisonJahr) => m ? altersklasse(Number(m.jahrgang), m.geschlecht, jahr) : null;
@@ -125,6 +133,15 @@ function dialog(titel, html, onOk, okText = 'Speichern') {
   const first = f.querySelector('input,select,textarea'); if (first) first.focus();
 }
 
+/* Vorerst WLV-Blau für alle. true = Farben des Vereins der angemeldeten Person, sonst des eigenen Vereins */
+const FARBE_JE_VEREIN = false;
+function farbenSetzen() {
+  if (!FARBE_JE_VEREIN) return;
+  const f = FARBEN[verein(meinVerein())?.farbe] || FARBEN.wlv, r = document.documentElement.style;
+  r.setProperty('--marke', f.farbe); r.setProperty('--marke-h', f.dunkel); r.setProperty('--marke-hell', f.text); r.setProperty('--marke-nacht', f.textDunkel);
+  $('meta[name=theme-color]').content = f.farbe;
+}
+
 /* ---------- Router ---------- */
 function route() {
   if (!ich()) { S.currentUser = null; }
@@ -136,6 +153,9 @@ function route() {
   $('#userBtn').hidden = !u;
   $('.tabbar').hidden = !u;
   $('[data-nav=team]').innerHTML = istTrainer() ? '<span>👥</span>Team' : '<span>🧑‍🏫</span>Trainer';
+  const faellig = u ? faelligAnzahl(u) : 0;
+  $('[data-nav=meine]').innerHTML = `<span>✅</span>Meine${faellig ? ` (${faellig})` : ''}`;
+  farbenSetzen();
   const app = $('#app');
   if (!u) { app.innerHTML = viewWerBistDu(); return; }
   const views = { infos: viewInfos, termine: viewTermine, kalender: viewKalender, termin: () => viewTermin(id, tab || 'teilnehmer'), meine: viewMeine, team: viewTeam, einstellungen: viewEinstellungen };
@@ -153,7 +173,7 @@ function viewWerBistDu() {
     <button class="btn primary">Anmelden</button></form>
     ${S.members.length ? '' : '<p>Noch keine Mitglieder angelegt. <button class="btn" data-act="ersterTrainer">Als Admin starten</button></p>'}
     ${S.team.demo ? `<details class="demo-codes"><summary>Demo-Zugänge</summary><p class="muted klein">Nur in den Demo-Daten sichtbar.</p><ul>
-      <li><code>ADMIN</code> Admin (Cheftrainerin, sieht alles)</li><li><code>SPRINT</code> Trainer Gruppe Sprint</li><li><code>LAUF</code> Trainerin Gruppen Lauf &amp; Wurf</li>
+      <li><code>ADMIN</code> Admin (sieht alles)</li><li><code>TRAINER</code> Trainer (eigener Verein und Partner)</li><li><code>SPRUNG</code> Trainerin, betreut eine Springerin</li><li><code>NINA14</code> Athletin (Weit- und Mehrfachsprung)</li>
       <li><code>LENA15</code> Athletin (Sprint)</li><li><code>HANNAH15</code> Athletin (Lauf)</li><li><code>JONAS16</code> Athlet (Sprint)</li></ul></details>` : ''}
   </section>${istIOS() ? installHilfe() : ''}`;
 }
@@ -241,21 +261,27 @@ function tabTeilnehmer(e) {
   }
   const gr = { ja: [], vielleicht: [], nein: [], offen: [] };
   sichtbareMitglieder().forEach(m => gr[antwortVon(e.id, m.id) || 'offen'].push(m));
-  const gefiltert = gruppenListe(ich()).length && !istAdmin();
-  return (gefiltert ? `<p class="muted klein">Du siehst die Athleten deiner Gruppe(n): ${esc(ich().gruppe)}.</p>` : '') + Object.keys(gr).map(k => `
+  return Object.keys(gr).map(k => `
     <h3 class="gruppe-titel t-${k}">${tit[k]} <span class="muted">(${gr[k].length})</span></h3>
-    ${gr[k].length ? `<div class="liste">${gr[k].map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<span class="muted klein"> · ${esc(rolleText(m, eventJahr(e)))}${m.rolle === 'athlet' && m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span>
+    ${gr[k].length ? `<div class="liste">${gr[k].map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<span class="muted klein"> · ${esc(rolleText(m, eventJahr(e)))}${m.rolle === 'athlet' && m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span>${vereinBadge(m)}</span>
       ${!vorbei(e) && m.id !== S.currentUser ? antwortKnoepfe(e.id, antwortVon(e.id, m.id), m.id) : ''}</div>`).join('')}</div>` : ''}`).join('')
     + (gr.offen.length && !vorbei(e) ? `<p class="muted klein">Als Trainer kannst du Antworten für andere eintragen.</p>` : '');
 }
 
 let meldenFuer = null;
+/* Auswahlliste nach Vereinen getrennt, eigener Verein zuerst */
+function athletenOptionen(zeile, liste = athleten()) {
+  const eigene = liste.filter(m => !istFremd(m)), andere = S.vereine.filter(v => v.id !== meinVerein() && liste.some(m => m.verein === v.id));
+  if (!andere.length) return eigene.map(zeile).join('');
+  return `<optgroup label="${esc(verein(meinVerein()).kurz)}">${eigene.map(zeile).join('')}</optgroup>` +
+    andere.map(v => `<optgroup label="Fremdmeldung: ${esc(v.kurz)}">${liste.filter(m => m.verein === v.id).map(zeile).join('')}</optgroup>`).join('');
+}
 function tabMeldungen(e) {
   const diss = einzelDisz(e);
   if (!diss.length) return '<p class="leer">Für diesen Termin sind keine Einzeldisziplinen ausgeschrieben.' + (istTrainer() ? ' Über „Bearbeiten“ kannst du welche hinzufügen.' : '') + '</p>';
   const gesperrt = meldeschlussVorbei(e) && !istTrainer();
   if (!istTrainer()) meldenFuer = S.currentUser;
-  else if (!mitglied(meldenFuer) || mitglied(meldenFuer).rolle !== 'athlet') meldenFuer = athleten()[0]?.id;
+  else if (!athleten().some(m => m.id === meldenFuer)) meldenFuer = athleten()[0]?.id;
   const wer = mitglied(meldenFuer);
   const meine = S.meldungen[e.id]?.[meldenFuer] || [];
   const best = d => meine.find(x => x.d === d)?.best || '';
@@ -263,9 +289,10 @@ function tabMeldungen(e) {
   const formular = wer ? `
     <div class="melde-form">
       <div class="kopf"><h3>${istTrainer() ? 'Melden für' : 'Meine Meldung'}</h3>
-      ${istTrainer() ? `<select data-act="meldenFuer">${athleten().map(m => `<option value="${m.id}" ${m.id === meldenFuer ? 'selected' : ''}>${esc(m.name)} (${esc(ak(m, eventJahr(e)).kurz)})</option>`).join('')}</select>` : ''}</div>
+      ${istTrainer() ? `<select data-act="meldenFuer">${athletenOptionen(m => `<option value="${m.id}" ${m.id === meldenFuer ? 'selected' : ''}>${esc(m.name)} (${esc(ak(m, eventJahr(e)).kurz)})</option>`)}</select>` : ''}</div>
       ${gesperrt ? '<div class="hinweis rot">Meldeschluss ist vorbei. Änderungen nur noch über die Trainer.</div>' : ''}
       ${meldeschlussVorbei(e) && istTrainer() ? '<div class="hinweis">Meldeschluss ist vorbei. Als Trainer kannst du trotzdem nachmelden.</div>' : ''}
+      ${istTrainer() && istFremd(wer) ? `<div class="hinweis"><b>Fremdmeldung:</b> ${esc(wer.name)} startet im Einzel weiter für ${esc(verein(wer.verein).name)}. Bitte mit dem Stammverein absprechen, wer meldet.</div>` : ''}
       <p class="muted klein">Altersklasse ${esc(ak(wer, eventJahr(e)).einzel)}${e.maxDisziplinen ? ` · ${meine.length}/${e.maxDisziplinen} Disziplinen gewählt` : ''}. Bestleistung hilft bei der Zeitläufe-Einteilung (optional).</p>
       <div class="disz-grid">${diss.map(d => {
         const an = meine.some(x => x.d === d);
@@ -290,12 +317,20 @@ function tabMeldungen(e) {
       .sort((a, b) => ak(a.m, eventJahr(e)).kurz.localeCompare(ak(b.m, eventJahr(e)).kurz) || a.m.name.localeCompare(b.m.name, 'de'));
     const erg = ergebnisZeit(e);
     return `<div class="disz-block"><h4>${esc(d)} <span class="muted">(${liste.length})</span></h4>${liste.length ? `<table class="tab"><tbody>${liste.map(x =>
-      `<tr><td>${avatar(x.m, true)} ${esc(x.m.name)}</td><td class="muted">${esc(ak(x.m, eventJahr(e)).einzel)}</td>${erg
+      `<tr><td>${avatar(x.m, true)} ${esc(x.m.name)}${vereinBadge(x.m)}</td><td class="muted">${esc(ak(x.m, eventJahr(e)).einzel)}</td>${erg
         ? `<td class="r"><input class="erg" placeholder="Leistung" value="${esc(x.ergebnis || '')}" data-act="ergebnis" data-feld="ergebnis" data-e="${e.id}" data-m="${x.m.id}" data-d="${esc(d)}" aria-label="Leistung ${esc(x.m.name)}"></td><td class="r"><input class="erg platz" placeholder="Pl." inputmode="numeric" value="${esc(x.platz || '')}" data-act="ergebnis" data-feld="platz" data-e="${e.id}" data-m="${x.m.id}" data-d="${esc(d)}" aria-label="Platz ${esc(x.m.name)}"></td>`
         : `<td class="r">${esc(x.best || '–')}</td>`}</tr>`).join('')}</tbody></table>` : '<p class="muted klein">Noch niemand gemeldet.</p>'}</div>`;
   }).join('');
 
   return ergebnisBox + formular + `<div class="kopf trenn"><h3>${ergebnisZeit(e) ? 'Ergebnisse eintragen' : 'Meldeliste'} <span class="muted">(${total} Starts)</span></h3><button class="btn" data-act="csv" data-id="${e.id}">CSV exportieren</button></div>${uebersicht}`;
+}
+
+/* Für wen startet die Staffel? Ein Verein, oder mehrere über eine StG. */
+function staffelStart(s) {
+  const vereine = [...new Set(s.laeufer.map(mitglied).filter(Boolean).map(m => m.verein))];
+  if (vereine.length < 2) return { name: verein(vereine[0] || S.team.verein)?.name || '' };
+  const stg = stgFinden(S.stg, vereine, s.klasse), kurz = vereine.map(v => verein(v)?.kurz || '?').join(' + ');
+  return stg ? { name: stg.name, stg } : { name: kurz, fehler: `${kurz} laufen zusammen, aber für „${s.klasse || 'ohne Klasse'}“ ist keine Startgemeinschaft eingetragen` };
 }
 
 function tabStaffeln(e) {
@@ -312,6 +347,8 @@ function tabStaffeln(e) {
     while (s.laeufer.length < def.legs) s.laeufer.push('');
     const warn = [];
     const ids = s.laeufer.filter(Boolean);
+    const start = staffelStart(s);
+    if (start.fehler) warn.push(start.fehler);
     if (ids.length < def.legs) warn.push(`${def.legs - ids.length} Position(en) unbesetzt`);
     if (new Set(ids).size !== ids.length) warn.push('Eine Person ist doppelt eingeteilt');
     ids.forEach(mid => {
@@ -324,9 +361,9 @@ function tabStaffeln(e) {
       if (andere.length) warn.push(`${m.name} läuft auch in ${andere.map(x => x.klasse + ' ' + x.name).join(', ')}`);
     });
     const opt = (sel, leerText) => `<option value="">${leerText}</option>` +
-      [...athleten(), ...(sel && !athleten().some(m => m.id === sel) && mitglied(sel) ? [mitglied(sel)] : [])].map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${zugesagt.has(m.id) ? '✓ ' : '· '}${esc(m.name)} (${esc(ak(m, jahr).kurz)})</option>`).join('');
+      athletenOptionen(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${zugesagt.has(m.id) ? '✓ ' : '· '}${esc(m.name)} (${esc(ak(m, jahr).kurz)})</option>`, [...athleten(), ...(sel && !athleten().some(m => m.id === sel) && mitglied(sel) ? [mitglied(sel)] : [])]);
     return `<div class="staffel">
-      <div class="kopf"><h3>${esc(s.disziplin)} <span class="badge blau">${esc(s.klasse || 'offen')}</span> <span class="muted">${esc(s.name)}</span></h3>
+      <div class="kopf"><h3>${esc(s.disziplin)} <span class="badge blau">${esc(s.klasse || 'offen')}</span> <span class="muted">${esc(s.name)}</span>${start.stg ? ` <span class="badge fremd">${esc(start.stg.name)}</span>` : ''}</h3>
         ${istTrainer() ? `<span><button class="btn klein" data-act="staffelEdit" data-e="${e.id}" data-s="${s.id}">✎</button><button class="btn klein gefahr" data-act="staffelDel" data-e="${e.id}" data-s="${s.id}">🗑</button></span>` : ''}</div>
       <ol class="legs">${s.laeufer.map((mid, i) => `<li><span class="leg-nr">${i + 1}</span>
         ${istTrainer() ? `<select data-act="leg" data-e="${e.id}" data-s="${s.id}" data-i="${i}">${opt(mid, '– frei –')}</select>
@@ -344,7 +381,7 @@ function tabStaffeln(e) {
   const meinEinsatz = (einsatz[S.currentUser] || []).map(s => `${s.disziplin} ${s.klasse} (Position ${s.laeufer.indexOf(S.currentUser) + 1})`);
   return `${meinEinsatz.length ? `<div class="hinweis gruen">Du läufst: <b>${esc(meinEinsatz.join(', '))}</b></div>` : ''}
     <div class="kopf"><h3>Staffeln <span class="muted">(${liste.length})</span></h3>${istTrainer() ? `<button class="btn primary" data-act="staffelNeu" data-e="${e.id}">+ Staffel</button>` : ''}</div>
-    ${istTrainer() ? '<p class="muted klein">✓ = hat zugesagt. Reihenfolge = Laufposition. Warnungen prüfen Zusage, Altersklasse, Geschlecht und Doppelstarts.</p>' : ''}
+    ${istTrainer() ? '<p class="muted klein">✓ = hat zugesagt. Reihenfolge = Laufposition. Warnungen prüfen Zusage, Altersklasse, Geschlecht, Doppelstarts und Startgemeinschaft.</p>' : ''}
     ${karten || `<p class="leer">${istTrainer() ? 'Noch keine Staffeln aufgestellt.' : 'Du bist (noch) in keiner Staffel eingeteilt.'}</p>`}`;
 }
 
@@ -374,6 +411,7 @@ function viewMeine() {
   return `<div class="kopf"><h1>Hallo ${esc(u.name.split(' ')[0])}</h1></div>
     ${u.rolle === 'athlet' ? `<p class="muted">${esc(ak(u).einzel)} · Jahrgang ${esc(u.jahrgang)} · Saison ${S.team.saisonJahr}</p>` : ''}
     <section class="karte"><h3>Offene Antworten (${offen.length})</h3>${offen.length ? `<div class="liste">${offen.map(e => zeile(e, antwortKnoepfe(e.id, ''))).join('')}</div>` : '<p class="muted">Alles beantwortet 👍</p>'}</section>
+    ${planPersonen(u).map(planKarte).join('')}
     ${u.rolle === 'athlet' ? `<section class="karte"><h3>Meldefristen ohne Meldung (${fristen.length})</h3>${fristen.length ? `<div class="liste">${fristen.map(e => zeile(e, fristBadge(e))).join('')}</div>` : '<p class="muted">Keine offenen Fristen.</p>'}</section>
     ${(() => { const pb = Object.values(bestleistungen(u.id)); const erg = ergebnisseVon(u.id).slice(0, 10);
       return `<section class="karte"><h3>🏅 Meine Bestleistungen</h3>${pb.length ? `<table class="tab"><tbody>${pb.sort((a, b) => a.d.localeCompare(b.d, 'de')).map(r => `<tr><td>${esc(r.d)}</td><td class="r"><b>${esc(r.ergebnis)}</b></td><td class="muted klein">${esc(r.e.titel)}, ${datum(r.e.date)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Ergebnisse eingetragen. Die Trainer tragen sie nach dem Wettkampf ein.</p>'}
@@ -398,6 +436,7 @@ function viewInfos() {
   const meineGruppe = u.rolle === 'athlet' ? ak(u, 2027).gruppe : null;
   const imKalender = m => S.events.find(e => e.date === m.von && e.titel === m.titel);
   const relevant = m => akPasst(m, infoAk);
+  const vereinsTermine = infoEbene === 'wiesbaden';
   const meisterschaften = MEISTERSCHAFTEN.filter(m => (infoEbene === 'jugend' ? m.ak.some(a => /^U(16|18|20)$/.test(a)) : m.ebene === infoEbene) && relevant(m))
     .sort((a, b) => a.von.localeCompare(b.von));
   const zeitraum = m => m.bis ? `${datum(m.von).replace(/ \d{4}$/, '')} – ${datum(m.bis)}` : datum(m.von);
@@ -408,15 +447,15 @@ function viewInfos() {
     <div class="chips">${Object.entries(EBENEN).map(([k, v]) => `<button class="chip ${infoEbene === k ? 'aktiv' : ''}" data-act="infoEbene" data-k="${k}">${v.name}</button>`).join('')}</div>
     <p class="hinweis">${esc(EBENEN[infoEbene].text)}</p>
 
-    ${infoEbene === 'wiesbaden' ? '' : `<section class="karte"><div class="kopf"><h3>Meisterschaften 2027</h3>
-      <select data-act="infoAk" aria-label="Altersklasse">${['alle', 'U14', 'U16', 'U18', 'U20', 'U23', 'Aktive', 'Senioren'].map(a => `<option value="${a}" ${infoAk === a ? 'selected' : ''}>${a === 'alle' ? 'Alle Altersklassen' : a}</option>`).join('')}</select></div>
+    ${`<section class="karte"><div class="kopf"><h3>${vereinsTermine ? 'Termine der Vereine 2027' : 'Meisterschaften 2027'}</h3>
+      <select data-act="infoAk" aria-label="Altersklasse">${AK_FILTER.map(a => `<option value="${a}" ${infoAk === a ? 'selected' : ''}>${a === 'alle' ? 'Alle Altersklassen' : a}</option>`).join('')}</select></div>
       ${meineGruppe ? `<p class="muted klein">Du startest 2027 in der ${esc(meineGruppe)}.</p>` : ''}
       ${meisterschaften.length ? `<div class="liste">${meisterschaften.map(m => {
         const t = tageBis(m.von), drin = imKalender(m);
         return `<div class="zeile ${t < 0 ? 'alt' : ''}"><span class="grow"><b>${esc(m.titel)}</b>${m.halle ? ' <span class="badge grau">Halle</span>' : ''}${meineGruppe && m.ak.includes(meineGruppe) ? ' <span class="badge gruen">deine AK</span>' : ''}<br>
           <span class="muted klein">📅 ${zeitraum(m)} · 📍 ${esc(m.ort)} · ${esc(akText(m))}${t >= 0 ? ` · in ${t} Tagen` : ' · vorbei'}</span></span>
           ${drin ? `<a class="btn klein" href="#/termin/${drin.id}">✓ im Kalender</a>` : istTrainer() && t >= 0 ? `<button class="btn klein" data-act="msUebernehmen" data-titel="${esc(m.titel)}" data-von="${m.von}">+ Termin</button>` : ''}</div>`;
-      }).join('')}</div>` : '<p class="muted">Keine Meisterschaften für diese Auswahl.</p>'}
+      }).join('')}</div>` : '<p class="muted">Keine Termine für diese Auswahl.</p>'}
       <p class="muted klein">${esc(EBENEN[infoEbene].stand)} Orte „n. n.“ stehen noch nicht fest. Maßgeblich ist immer die Ausschreibung.</p></section>`}
 
     ${arten.map(a => `<section class="karte"><h3>${esc(a)}</h3><div class="liste">${quellen.filter(q => q.art === a).map(q => `
@@ -435,16 +474,15 @@ function viewTeam() {
   const trainer = trainerListe();
   if (!istTrainer()) {
     return `<div class="kopf"><h1>Trainer</h1></div><p class="muted">Bei Fragen zu Meldungen oder Staffeln schreib deinen Trainern im Chat des Termins.</p>
-      <section class="karte"><div class="liste">${trainer.map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<br><span class="muted klein">${ROLLEN[m.rolle]}${m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span></div>`).join('')}</div></section>`;
+      <section class="karte"><div class="liste">${trainer.map(m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<br><span class="muted klein">${ROLLEN[m.rolle]}${istFremd(m) ? ' · ' + esc(verein(m.verein).kurz) : ''}</span></span></div>`).join('')}</div></section>`;
   }
   const gruppen = {};
   athleten().forEach(m => (gruppen[ak(m).kurz] ??= []).push(m));
-  const reihe = m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}<br><span class="muted klein">${istStab(m) ? ROLLEN[m.rolle] : `Jg. ${esc(m.jahrgang)} · ${esc(ak(m).einzel)}`}${m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span>
+  const reihe = m => `<div class="zeile">${avatar(m)}<span class="grow">${esc(m.name)}${vereinBadge(m)}<br><span class="muted klein">${istStab(m) ? ROLLEN[m.rolle] : `Jg. ${esc(m.jahrgang)} · ${esc(ak(m).einzel)}`}${m.gruppe ? ' · ' + esc(m.gruppe) : ''}</span></span>
     ${istAdmin() ? `<code class="code" title="Zugangscode">${esc(m.code || '–')}</code><button class="btn klein" data-act="mitgliedEdit" data-id="${m.id}">✎</button>` : ''}</div>`;
-  const gefiltert = gruppenListe(ich()).length && !istAdmin();
   return `<div class="kopf"><h1>Team</h1>${istAdmin() ? '<button class="btn primary" data-act="mitgliedNeu">+ Mitglied</button>' : ''}</div>
-    <p class="muted">${athleten().length} Athleten${gefiltert ? ` in deinen Gruppen (${esc(ich().gruppe)})` : ''} · ${trainer.length} Trainer · Altersklassen für Saison ${S.team.saisonJahr}</p>
-    ${istAdmin() ? '<div class="hinweis">Gib jedem Mitglied seinen Zugangscode. Athleten sehen nur sich selbst und die Trainer. Trainer mit Trainingsgruppen sehen nur die Athleten dieser Gruppen, ohne Gruppe sehen sie alle.</div>' : ''}
+    <p class="muted">${athleten().length} Athleten · ${trainer.length} Trainer · Altersklassen für Saison ${S.team.saisonJahr}</p>
+    ${istAdmin() ? '<div class="hinweis">Gib jedem Mitglied seinen Zugangscode. Athleten sehen nur sich selbst und die Trainer. Trainer sehen den eigenen Verein und Partnervereine einer gemeinsamen Startgemeinschaft.</div>' : ''}
     <section class="karte"><h3>Trainer</h3><div class="liste">${trainer.map(reihe).join('')}</div></section>
     ${Object.keys(gruppen).sort().map(g => `<section class="karte"><h3>${esc(g)} <span class="muted">(${gruppen[g].length})</span></h3><div class="liste">${gruppen[g].map(reihe).join('')}</div></section>`).join('')}`;
 }
@@ -452,15 +490,21 @@ function viewTeam() {
 function viewEinstellungen() {
   const u = ich();
   const profil = `<section class="karte"><h3>Mein Zugang</h3><p>${avatar(u, true)} <b>${esc(u.name)}</b> · ${ROLLEN[u.rolle]}${u.gruppe ? ' · Gruppe ' + esc(u.gruppe) : ''}</p>
-    <p class="muted klein">Rollen: <b>Admin</b> verwaltet Mitglieder, Zugangscodes und Einstellungen und sieht alles. <b>Trainer</b> legen Termine an, melden, besetzen Staffeln und sehen die Athleten ihrer Gruppen. <b>Athleten</b> sehen nur ihre eigenen Antworten, Meldungen und Staffeln sowie die Trainer.</p>
+    <p class="muted klein">Rollen: <b>Admin</b> verwaltet Mitglieder, Zugangscodes und Einstellungen und sieht alles. <b>Trainer</b> legen Termine an, melden, besetzen Staffeln und sehen die Athleten des eigenen Vereins und der Partnervereine. <b>Athleten</b> sehen nur ihre eigenen Antworten, Meldungen und Staffeln sowie die Trainer.</p>
     <button class="btn" data-act="abmelden">Abmelden</button></section>${installHilfe()}`;
   if (!istTrainer()) return `<div class="kopf"><h1>Mehr</h1></div>${profil}`;
   return `<div class="kopf"><h1>Mehr</h1></div>${profil}
     ${istAdmin() ? `<section class="karte"><h3>Team</h3><form data-form="team" class="formular">
       <label>Teamname<input name="name" value="${esc(S.team.name)}" required></label>
+      <label>Eigener Verein<select name="verein">${S.vereine.map(v => `<option value="${esc(v.id)}" ${v.id === S.team.verein ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
       <label>Saisonjahr (für Altersklassen)<input name="saisonJahr" type="number" min="2000" max="2100" value="${esc(S.team.saisonJahr)}" required></label>
       <label class="cb"><input type="checkbox" name="staffelpartnerSichtbar" ${S.team.staffelpartnerSichtbar ? 'checked' : ''}> Athleten sehen die Namen ihrer Staffelpartner</label>
       <button class="btn primary">Speichern</button></form></section>` : ''}
+    ${istAdmin() ? `<section class="karte"><div class="kopf"><h3>Vereine</h3><button class="btn klein" data-act="vereinNeu">+ Verein</button></div>
+      <div class="liste">${S.vereine.map(v => { const n = S.members.filter(m => m.verein === v.id).length; return `<div class="zeile">${FARBE_JE_VEREIN ? `<span class="vereinsfarbe" style="background:${(FARBEN[v.farbe] || FARBEN.wlv).farbe}"></span>` : ''}<span class="grow"><b>${esc(v.kurz)}</b> · ${esc(v.name)}<br><span class="muted klein">${n} ${n === 1 ? 'Mitglied' : 'Mitglieder'}${v.id === S.team.verein ? ' · eigener Verein' : ''}</span></span><button class="btn klein" data-act="vereinEdit" data-id="${esc(v.id)}" aria-label="${esc(v.kurz)} bearbeiten">✎</button></div>`; }).join('')}</div>
+      <div class="kopf trenn"><h3>Startgemeinschaften</h3><button class="btn klein" data-act="stgNeu">+ StG</button></div>
+      ${S.stg.length ? `<div class="liste">${S.stg.map(g => `<div class="zeile"><span class="grow"><b>${esc(g.name)}</b><br><span class="muted klein">${esc(g.vereine.map(v => verein(v)?.kurz || '?').join(' + '))} · ${esc(g.klassen.map(k => STG_KLASSEN[k]).join(', '))}</span></span><button class="btn klein" data-act="stgEdit" data-id="${esc(g.id)}" aria-label="${esc(g.name)} bearbeiten">✎</button></div>`).join('')}</div>` : '<p class="muted">Noch keine eingetragen.</p>'}
+      <p class="muted klein">Trage hier nur Startgemeinschaften ein, die der Landesverband genehmigt hat. Sie gelten für Staffeln und Mannschaften, im Einzel startet jeder für den Stammverein. Trainer der Partnervereine sehen dadurch gegenseitig ihre Athleten.</p></section>` : ''}
     ${istAdmin() ? `<section class="karte"><h3>Daten sichern</h3>
       <p class="muted">Die Daten liegen in diesem Browser. Der Export enthält <b>alle</b> Daten inklusive Zugangscodes, gib ihn also nicht weiter, sondern nutze ihn als Sicherung oder für einen Gerätewechsel.</p>
       <div class="aktionen"><button class="btn primary" data-act="export">Daten exportieren (JSON)</button>
@@ -508,8 +552,30 @@ function mitgliedForm(m = { jahrgang: S.team.saisonJahr - 14, geschlecht: 'w', r
     <div class="zwei"><label>Jahrgang<input type="number" name="jahrgang" min="1920" max="2100" value="${esc(m.jahrgang)}" required></label>
     <label>Geschlecht<select name="geschlecht"><option value="w" ${m.geschlecht === 'w' ? 'selected' : ''}>weiblich</option><option value="m" ${m.geschlecht === 'm' ? 'selected' : ''}>männlich</option></select></label></div>
     <div class="zwei"><label>Rolle<select name="rolle">${Object.entries(ROLLEN).map(([k, v]) => `<option value="${k}" ${m.rolle === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-    <label>Trainingsgruppe(n)<input name="gruppe" value="${esc(m.gruppe)}" placeholder="z. B. Sprint, Lauf"><small class="muted">Trainer: zuständig für diese Gruppen (leer = alle)</small></label></div>
+    <label>Verein<select name="verein">${S.vereine.map(v => `<option value="${esc(v.id)}" ${v.id === (m.verein || S.team.verein) ? 'selected' : ''}>${esc(v.kurz)}</option>`).join('')}</select></label></div>
+    <label>Trainingsgruppe<input name="gruppe" value="${esc(m.gruppe)}" placeholder="z. B. Sprint"><small class="muted">freiwillig, nur zur Info</small></label>
+    <label>Persönlich betreut von<select name="betreuer"><option value="">–</option>${S.members.filter(istStab).sort(nachName).map(t => `<option value="${t.id}" ${t.id === m.betreuer ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select><small class="muted">nur für Athleten: erscheint bei dieser Person unter „Meine“</small></label>
+    <fieldset><legend>Hauptdisziplinen (nur für Athleten)</legend>${Object.entries(DISZIPLINEN).map(([k, l]) => `<details ${l.some(d => m.disziplinen?.includes(d)) ? 'open' : ''}><summary>${k}</summary><div class="cb-grid">${l.map(d => `<label class="cb"><input type="checkbox" name="hauptdisz" value="${esc(d)}" ${m.disziplinen?.includes(d) ? 'checked' : ''}>${esc(d)}</label>`).join('')}</div></details>`).join('')}</fieldset>
     <label>Zugangscode<input name="code" value="${esc(m.code || neuerCode())}" required minlength="4" autocomplete="off"><small class="muted">Damit meldet sich die Person an. Eindeutig halten.</small></label></div>`;
+}
+
+function vereinForm(v = {}) {
+  return `<div class="formular"><label>Name<input name="name" value="${esc(v.name)}" required></label>
+    <div class="zwei"><label>Kürzel<input name="kurz" value="${esc(v.kurz)}" maxlength="6" required placeholder="z. B. WLV"></label>
+    ${FARBE_JE_VEREIN ? `<label>Farbe<select name="farbe">${Object.entries(FARBEN).map(([k, f]) => `<option value="${k}" ${v.farbe === k ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>` : `<input type="hidden" name="farbe" value="${esc(v.farbe || 'wlv')}">`}</div></div>`;
+}
+const vereinAusForm = fd => ({ name: fd.get('name').trim(), kurz: fd.get('kurz').trim(), farbe: fd.get('farbe') });
+function stgForm(g = { vereine: [S.team.verein], klassen: [] }) {
+  const cb = (feld, wert, text, an) => `<label class="cb"><input type="checkbox" name="${feld}" value="${esc(wert)}" ${an ? 'checked' : ''}>${esc(text)}</label>`;
+  return `<div class="formular"><label>Name der StG<input name="name" value="${esc(g.name)}" required maxlength="30" placeholder="z. B. StG Wiesbaden"></label>
+    <fieldset><legend>Vereine (2 oder 3)</legend><div class="cb-grid">${S.vereine.map(v => cb('vereine', v.id, v.kurz, g.vereine.includes(v.id))).join('')}</div></fieldset>
+    <fieldset><legend>Klassen</legend><div class="cb-grid">${Object.entries(STG_KLASSEN).map(([k, t]) => cb('klassen', k, t, g.klassen.includes(k))).join('')}</div></fieldset></div>`;
+}
+function stgSpeichern(fd, alt) {
+  const neuStg = { id: alt?.id || uid('g'), name: fd.get('name').trim(), vereine: fd.getAll('vereine'), klassen: fd.getAll('klassen') };
+  const fehler = stgPruefen(S.stg, neuStg, alt); if (fehler) { toast(fehler); return false; }
+  if (alt) Object.assign(alt, neuStg); else S.stg.push(neuStg);
+  speichern(); neu(); toast('Gespeichert');
 }
 
 function staffelForm(e, s = {}) {
@@ -527,8 +593,9 @@ function findeStaffel(eid, sid) { return (S.staffeln[eid] || []).find(s => s.id 
 /* Aktionen, die nur Trainer bzw. nur Admins ausführen dürfen */
 const NUR_TRAINER = ['msUebernehmen', 'linkDel', 'ergebnis', 'terminNeu', 'terminEdit', 'terminKopie', 'terminDel', 'meldenFuer', 'csv', 'staffelNeu', 'staffelEdit', 'staffelDel', 'leg', 'legHoch', 'ersatz', 'ersatzDel'];
 /* Der Export enthält alle Zugangscodes, auch die der Admins. */
-const NUR_ADMIN = ['mitgliedNeu', 'mitgliedEdit', 'export', 'import', 'demo', 'leeren'];
+const NUR_ADMIN = ['vereinNeu', 'vereinEdit', 'stgNeu', 'stgEdit', 'mitgliedNeu', 'mitgliedEdit', 'export', 'import', 'demo', 'leeren'];
 function erlaubt(act, d) {
+  if (['vormerken', 'vormerkenAlle', 'planIcs'].includes(act)) return d.m === S.currentUser || (istTrainer() && darfSehen(mitglied(d.m)));
   if (NUR_ADMIN.includes(act)) return istAdmin();
   if (NUR_TRAINER.includes(act)) return istTrainer();
   if (act === 'antwort') return d.m === S.currentUser || (istTrainer() && darfSehen(mitglied(d.m)));
@@ -541,11 +608,13 @@ const AKTIONEN = {
     const m = MEISTERSCHAFTEN.find(x => x.titel === d.titel && x.von === d.von); if (!m) return;
     const quelle = QUELLEN.find(q => q.ebene === m.ebene && q.art === 'Termine');
     const e = { id: uid('e'), typ: 'wettkampf', titel: m.titel, ort: m.ort, date: m.von, bis: m.bis || '', time: '', meldeschluss: '', maxDisziplinen: 0, disziplinen: [],
-      ausschreibungLink: EBENEN[m.ebene].ausschreibungen,
+      ausschreibungLink: m.url || EBENEN[m.ebene].ausschreibungen,
       info: `Altersklassen: ${akText(m)}. Meldeschluss und Disziplinen aus der Ausschreibung übernehmen.${quelle ? '\nTerminquelle: ' + quelle.url : ''}` };
+    vormerkungenUebernehmen(m, e);
     S.events.push(e); speichern(); location.hash = `#/termin/${e.id}`; toast('Termin angelegt – Meldeschluss und Disziplinen ergänzen');
   },
   ...KALENDER_AKTIONEN,
+  ...PLANUNG_AKTIONEN,
   linkDel: d => { S.links = (S.links || []).filter(l => l.id !== d.id); speichern(); neu(); },
   ergebnis: (d, el) => {
     const x = (S.meldungen[d.e]?.[d.m] || []).find(x => x.d === d.d); if (!x) return;
@@ -587,13 +656,14 @@ const AKTIONEN = {
   csv: d => {
     const e = termin(d.id); const jahr = eventJahr(e);
     let fremde = 0;
-    const rows = [['Disziplin', 'Name', 'Jahrgang', 'Geschlecht', 'Altersklasse', 'Bestleistung', 'Ergebnis', 'Platz']];
-    Object.entries(S.meldungen[e.id] || {}).forEach(([mid, l]) => { const m = mitglied(mid); if (m && darfSehen(m)) l.forEach(x => rows.push([x.d, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, x.best, x.ergebnis || '', x.platz || ''])); });
-    (S.staffeln[e.id] || []).forEach(s => s.laeufer.forEach((mid, i) => { const m = mitglied(mid); if (m && !darfSehen(m)) fremde++; else if (m) rows.push([`${s.disziplin} ${s.klasse} ${s.name} (Pos. ${i + 1})`, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, '', '', '']); }));
+    const rows = [['Disziplin', 'Name', 'Jahrgang', 'Geschlecht', 'Altersklasse', 'Bestleistung', 'Ergebnis', 'Platz', 'Verein', 'Startet für', 'Hinweis']];
+    const wer = (m, start) => { const v = verein(m.verein)?.name || ''; return [v, start || v, istFremd(m) ? 'Fremdmeldung' : '']; };
+    Object.entries(S.meldungen[e.id] || {}).forEach(([mid, l]) => { const m = mitglied(mid); if (m && darfSehen(m)) l.forEach(x => rows.push([x.d, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, x.best, x.ergebnis || '', x.platz || '', ...wer(m)])); });
+    (S.staffeln[e.id] || []).forEach(s => s.laeufer.forEach((mid, i) => { const m = mitglied(mid); if (m && !darfSehen(m)) fremde++; else if (m) rows.push([`${s.disziplin} ${s.klasse} ${s.name} (Pos. ${i + 1})`, m.name, m.jahrgang, m.geschlecht, ak(m, jahr).einzel, '', '', '', ...wer(m, staffelStart(s).name)]); }));
     rows.splice(1, rows.length, ...rows.slice(1).sort((a, b) => a[0].localeCompare(b[0], 'de') || a[4].localeCompare(b[4])));
     const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
     download(`Meldeliste_${e.titel.replace(/\W+/g, '_')}_${e.date}.csv`, csv, 'text/csv');
-    if (fremde) toast('Staffelläufer anderer Gruppen sind nicht in der Liste');
+    if (fremde) toast('Staffelläufer anderer Vereine sind nicht in der Liste');
   },
   staffelNeu: d => { const e = termin(d.e); dialog('Neue Staffel', staffelForm(e), fd => {
     const def = STAFFELN.find(x => x.name === fd.get('disziplin'));
@@ -611,6 +681,15 @@ const AKTIONEN = {
   ersatz: (d, el) => { const s = findeStaffel(d.e, d.s); if (el.value && !s.ersatz.includes(el.value) && !s.laeufer.includes(el.value)) s.ersatz.push(el.value); else if (s.laeufer.includes(el.value)) toast('Läuft bereits in dieser Staffel'); speichern(); neu(); },
   ersatzDel: d => { const s = findeStaffel(d.e, d.s); s.ersatz = s.ersatz.filter(m => m !== d.m); speichern(); neu(); },
   kommentarDel: d => { S.kommentare[d.e].splice(Number(d.i), 1); speichern(); neu(); },
+  vereinNeu: () => dialog('Neuer Verein', vereinForm(), fd => { S.vereine.push({ id: uid('v'), ...vereinAusForm(fd) }); speichern(); neu(); }),
+  vereinEdit: d => { const v = verein(d.id), benutzt = v.id === S.team.verein || S.members.some(m => m.verein === v.id) || S.stg.some(g => g.vereine.includes(v.id));
+    dialog('Verein bearbeiten', vereinForm(v) + (benutzt ? '<p class="muted klein">Löschen geht erst, wenn kein Mitglied und keine StG den Verein nutzt.</p>' : '<label class="cb gefahr-text"><input type="checkbox" name="loeschen"> Verein löschen</label>'), fd => {
+      if (fd.get('loeschen')) S.vereine = S.vereine.filter(x => x.id !== v.id); else Object.assign(v, vereinAusForm(fd));
+      speichern(); neu(); }); },
+  stgNeu: () => dialog('Neue Startgemeinschaft', stgForm(), fd => stgSpeichern(fd)),
+  stgEdit: d => { const g = S.stg.find(x => x.id === d.id); dialog('Startgemeinschaft bearbeiten', stgForm(g) + '<label class="cb gefahr-text"><input type="checkbox" name="loeschen"> StG löschen</label>', fd => {
+    if (!fd.get('loeschen')) return stgSpeichern(fd, g);
+    S.stg = S.stg.filter(x => x.id !== g.id); speichern(); neu(); }); },
   mitgliedNeu: () => dialog('Neues Mitglied', mitgliedForm(), fd => { if (!codeFrei(fd.get('code').trim())) { toast('Zugangscode ist schon vergeben'); return false; } S.members.push({ id: uid('m'), ...mitgliedAusForm(fd) }); speichern(); neu(); toast('Mitglied angelegt'); }),
   mitgliedEdit: d => {
     const m = mitglied(d.id);
@@ -619,6 +698,7 @@ const AKTIONEN = {
       if (!fd.get('loeschen') && m.id === S.currentUser && fd.get('rolle') !== 'admin') { toast('Du kannst dir die Admin-Rolle nicht selbst nehmen'); return false; }
       if (fd.get('loeschen')) {
         S.members = S.members.filter(x => x.id !== m.id);
+        delete S.vormerkungen[m.id]; S.members.forEach(x => { if (x.betreuer === m.id) x.betreuer = ''; });
         Object.values(S.antworten).forEach(a => delete a[m.id]);
         Object.values(S.meldungen).forEach(a => delete a[m.id]);
         Object.values(S.staffeln).flat().forEach(s => { s.laeufer = s.laeufer.map(x => x === m.id ? '' : x); s.ersatz = s.ersatz.filter(x => x !== m.id); });
@@ -636,7 +716,8 @@ const AKTIONEN = {
   leeren: () => dialog('Alles löschen?', '<p>Alle Termine, Mitglieder und Meldungen in diesem Browser werden gelöscht.</p>', () => { S = normalisieren({}); speichern(); location.hash = '#/termine'; neu(); }, 'Löschen')
 };
 
-function mitgliedAusForm(fd) { return { name: fd.get('name').trim(), jahrgang: Number(fd.get('jahrgang')), geschlecht: fd.get('geschlecht'), rolle: fd.get('rolle'), gruppe: fd.get('gruppe').trim(), code: fd.get('code').trim().toUpperCase() }; }
+function mitgliedAusForm(fd) { return { name: fd.get('name').trim(), jahrgang: Number(fd.get('jahrgang')), geschlecht: fd.get('geschlecht'), rolle: fd.get('rolle'), verein: fd.get('verein'), gruppe: fd.get('gruppe').trim(),
+  betreuer: fd.get('rolle') === 'athlet' ? fd.get('betreuer') : '', disziplinen: fd.get('rolle') === 'athlet' ? fd.getAll('hauptdisz') : [], code: fd.get('code').trim().toUpperCase() }; }
 function codeFrei(code, id) { return !S.members.some(m => m.id !== id && (m.code || '').toUpperCase() === code.toUpperCase()); }
 
 /* Im Browser: normaler Download, auf dem iPhone das Teilen-Menü. In der Android-App: Datei speichern und über das Teilen-Menü weitergeben. */
@@ -686,7 +767,7 @@ document.addEventListener('submit', ev => {
     (S.kommentare[f.dataset.e] ??= []).push({ von: S.currentUser, text, ts: Date.now() }); speichern(); neu();
   } else if (f.dataset.form === 'team') {
     if (!istAdmin()) return;
-    S.team.name = fd.get('name').trim(); S.team.saisonJahr = Number(fd.get('saisonJahr')); S.team.staffelpartnerSichtbar = !!fd.get('staffelpartnerSichtbar'); speichern(); neu(); toast('Gespeichert');
+    S.team.name = fd.get('name').trim(); S.team.verein = fd.get('verein'); S.team.saisonJahr = Number(fd.get('saisonJahr')); S.team.staffelpartnerSichtbar = !!fd.get('staffelpartnerSichtbar'); speichern(); neu(); toast('Gespeichert');
   }
 });
 $('#userBtn').addEventListener('click', () => AKTIONEN.abmelden());

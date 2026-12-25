@@ -2,7 +2,7 @@
    Neue Dateien der App in DATEIEN eintragen, test/pwa.test.js prüft das. */
 'use strict';
 const SPEICHER = 'wkp-v1';
-const DATEIEN = ['./', 'index.html', 'style.css', 'data.js', 'infos.js', 'kalender.js', 'pwa.js', 'app.js',
+const DATEIEN = ['./', 'index.html', 'style.css', 'vereine.js', 'planung.js', 'data.js', 'infos.js', 'kalender.js', 'pwa.js', 'app.js',
   'manifest.webmanifest', 'icons/wkp.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const ADRESSEN = new Set(DATEIEN.map(d => new URL(d, self.registration.scope).href));
 

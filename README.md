@@ -9,6 +9,9 @@ Eine Teamseite für Leichtathletik, angelehnt an Spond: Termine mit Zu-/Absage, 
 - **Disziplin-Meldung** pro Wettkampf aus einem Katalog (Sprint, Hürden, Lauf, Sprung, Wurf, Mehrkampf, Gehen), mit Höchstzahl pro Person und optionaler Bestleistung
 - **Altersklassen** nach DLV, automatisch aus Jahrgang, Geschlecht und Wettkampfjahr
 - **Staffelbesetzung** (4×100, 4×400, 3×800, Schwedenstaffel …) mit Laufpositionen, Ersatzleuten und Warnungen: fehlende Zusage, falsche Altersklasse/Geschlecht, Doppelstarts, freie Positionen
+- **Vereine und Startgemeinschaften**: Fremdmeldung für Athleten von Partnervereinen, Prüfung gemischter Staffeln (`public/vereine.js`)
+- **Meisterschaftsplanung**: Unter *Meine* zeigt die App passende Meisterschaften nach Altersklasse und Hauptdisziplinen, einzeln oder alle auf einmal vormerkbar, mit Erinnerung in der App und als Kalenderdatei mit Alarm (`public/planung.js`). Vormerken ist keine Anmeldung beim Veranstalter.
+- **Persönliche Betreuung**: Trainer planen die Meisterschaften der Athleten, die sie betreuen.
 - **Meldeliste als CSV** (Excel-tauglich, Semikolon) für die Meldung beim Veranstalter
 - **Chat pro Termin**
 - **„Meine“-Übersicht**: offene Antworten, offene Meldefristen, eigene Starts; für Trainer eine Wettkampfübersicht
@@ -16,7 +19,7 @@ Eine Teamseite für Leichtathletik, angelehnt an Spond: Termine mit Zu-/Absage, 
 - **Kalender**: Monatsansicht mit Teamterminen, Meldeschluss und offiziellen Meisterschaften, filterbar nach Verband und Altersklasse. Mehrtägige Wettkämpfe erscheinen an jedem Tag.
 - **Kalenderdatei (ICS)**: einzelne oder alle kommenden Termine für Google, Apple oder Outlook. Die Datei enthält nur eigene Meldungen, keine Namen anderer. Sie ist eine Momentaufnahme, ein Abo mit automatischen Änderungen braucht einen Server.
 - **Wettkämpfe in der Nähe**: Zeitraum, Ort und Umkreis eingeben, z. B. für die Urlaubsplanung. Gerechnet wird auf dem Gerät per Luftlinie mit der Ortsliste in `public/kalender.js`.
-- **Infos & Ergebnisse**: die wichtigsten Seiten für Wiesbaden (Wiesbadener Leichtathletik Verein, TV Waldstraße, Kreis), Hessen (HLV, LADV), Deutschland (DLV) und DLV-Jugend mit Kurzbeschreibung, dazu alle Hessischen und Deutschen Meisterschaften 2027 mit Filter nach Altersklasse. Trainer übernehmen eine Meisterschaft mit einem Tipp als Termin und können eigene Links ergänzen. Die Daten stehen in `public/infos.js` (Stand 21.12.2026, Wiesbadener Vereine 24.12.2026) und lassen sich dort pflegen.
+- **Infos & Ergebnisse**: die wichtigsten Seiten für Wiesbaden (Wiesbadener Leichtathletik Verein, TV Waldstraße, LC Olympia, Kreis), Hessen (HLV, LADV), Deutschland (DLV) und DLV-Jugend mit Kurzbeschreibung, dazu Vereinstermine sowie Hessische, Süddeutsche und Deutsche Meisterschaften 2027 mit Filter nach Altersklasse. Trainer übernehmen eine Meisterschaft mit einem Tipp als Termin und können eigene Links ergänzen. Die Daten stehen in `public/infos.js` (Stand 21.12.2026, Wiesbadener Vereine 24.12.2026) und lassen sich dort pflegen.
 - **Ergebnisse**: Nach dem Wettkampf tragen Trainer Leistung und Platz ein. Athleten sehen ihre Ergebnisse und automatisch ihre Bestleistungen. Pro Termin lassen sich Links zur Ausschreibung und zur offiziellen Ergebnisliste hinterlegen.
 
 ## Rollen und Sichtbarkeit
@@ -27,9 +30,9 @@ Anmeldung per persönlichem **Zugangscode** (vergibt der Admin unter *Team*).
 |---|---|---|---|
 | Termine anlegen/ändern, Staffeln besetzen, für andere melden | ✓ | ✓ | – |
 | Mitglieder und Zugangscodes verwalten, Einstellungen, Export und Import | ✓ | – | – |
-| Sieht Athleten | alle | nur seine Trainingsgruppen (leer = alle) | nur sich selbst |
-| Teilnehmerliste | Namen | Namen (eigene Gruppen) | nur Anzahl + Trainer |
-| Meldeliste (auch als CSV) | komplett | eigene Gruppen | nur eigene Meldung |
+| Sieht Athleten | alle | eigener Verein und Partnervereine einer StG | nur sich selbst |
+| Teilnehmerliste | Namen | Namen (eigener Verein, Partner) | nur Anzahl + Trainer |
+| Meldeliste (auch als CSV) | komplett | eigener Verein, Partner | nur eigene Meldung |
 | Staffeln | alle | alle | nur eigene; Partnernamen nur, wenn der Admin das erlaubt |
 | Chat | alles | alles | eigene Nachrichten + Trainer-Nachrichten (Athleten schreiben nur an die Trainer) |
 
@@ -37,7 +40,7 @@ Anmeldung per persönlichem **Zugangscode** (vergibt der Admin unter *Team*).
 
 ## Demo
 
-Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `SPRINT` (Trainer Sprint), `LAUF` (Trainerin Lauf & Wurf), `LENA15`, `HANNAH15`, `JONAS16` (Athleten). Unter *Mehr → Alles löschen & neu starten* beginnt man mit einem leeren Team.
+Beim ersten Öffnen werden Demo-Daten geladen. Zugangscodes: `ADMIN`, `TRAINER`, `SPRUNG` (Trainerin, betreut eine Springerin), `NINA14` (Weit- und Mehrfachsprung), `LENA15`, `HANNAH15`, `JONAS16` (Athleten). Unter *Mehr → Alles löschen & neu starten* beginnt man mit einem leeren Team.
 
 ## Lokal starten
 

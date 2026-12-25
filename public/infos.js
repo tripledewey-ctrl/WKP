@@ -1,13 +1,16 @@
 /* Infos & Ergebnisse: wichtigste Seiten für Leichtathletik in Wiesbaden, Hessen und Deutschland.
-   Stand der Recherche: 21.12.2026, Wiesbadener Vereine 24.12.2026. Termine ohne Gewähr, immer die verlinkte Ausschreibung prüfen. */
+   Stand der Recherche: 25.12.2026 (HLV-Rahmenterminplan vom 18.12.2026). Termine ohne Gewähr, immer die verlinkte Ausschreibung prüfen. */
 'use strict';
 
 const EBENEN = {
-  wiesbaden: { name: 'Wiesbaden', text: 'Wiesbadener Leichtathletik Verein (WLV), TV Waldstraße (TVW) und der Kreis: Training, Kreismeisterschaften, Kinderleichtathletik, Sportfeste vor Ort.' },
+  wiesbaden: { name: 'Wiesbaden', text: 'Wiesbadener Leichtathletik Verein (WLV), TV Waldstraße (TVW), LC Olympia (LCO) und der Kreis: Training, Kreismeisterschaften, Kinderleichtathletik, Sportfeste und Läufe vor Ort.',
+    ausschreibungen: 'https://wiesbaden.hlv.de/home/veranstaltungen/termine', stand: 'Quellen: Kalender von WLV, TVW, LCO und HLV-Kreis Wiesbaden, Abruf 25.12.2026. WLV, TVW und Kreis hatten noch keine Termine für 2027 veröffentlicht.' },
   hessen: { name: 'Hessen', text: 'Hessischer Leichtathletik-Verband (HLV): Hessische Meisterschaften, Bestenlisten, Meldungen.',
-    ausschreibungen: 'https://ladv.de/hessen/ausschreibungen', stand: 'Quelle: HLV-Rahmenterminplan 2027, Stand 21.12.2026.' },
+    ausschreibungen: 'https://ladv.de/hessen/ausschreibungen', stand: 'Quelle: HLV-Rahmenterminplan 2027, Stand 18.12.2026. Noch ohne Termin: HM Halbmarathon, Straße, Straßengehen, Mehrkampf und Mehrsprungcup.' },
+  sued: { name: 'Süddeutschland', text: 'Süddeutsche Meisterschaften (SDM), offen für die süddeutschen Landesverbände.',
+    ausschreibungen: 'https://www.hlv.de/fileadmin/HLV/Dokumente_und_Formulare/03_Wettkampfsport/05_HLV_Termine/2027/RTP-2027.pdf', stand: 'Quelle: HLV-Rahmenterminplan 2027, Stand 18.12.2026.' },
   deutschland: { name: 'Deutschland', text: 'Deutscher Leichtathletik-Verband (DLV): Deutsche Meisterschaften, Ergebnisse, Bestenlisten.',
-    ausschreibungen: 'https://www.leichtathletik.de/wettkaempfe/termine/deutsche-meisterschaften', stand: 'Quelle: leichtathletik.de, Stand 21.12.2026.' },
+    ausschreibungen: 'https://www.leichtathletik.de/wettkaempfe/termine/deutsche-meisterschaften', stand: 'Quelle: leichtathletik.de, Abruf 25.12.2026.' },
   jugend: { name: 'DLV-Jugend', text: 'Was für U16, U18 und U20 wichtig ist: Regeln, Nominierung, Jugend-Bestenlisten.', stand: 'Quellen: leichtathletik.de, HLV-Rahmenterminplan 2027, Stand 21.12.2026.' }
 };
 
@@ -56,27 +59,39 @@ const QUELLEN = [
     wofuer: 'Rekorde für Männer, Frauen und Jugend, Stand 31.12.2025.' },
   { ebene: 'wiesbaden', titel: 'Mitglied werden', url: 'https://tv-waldstrasse.de/mitglied-werden', art: 'TV Waldstraße (TVW)',
     wofuer: 'Beiträge, Aufnahmeantrag und Beitragsordnung.' },
+  { ebene: 'wiesbaden', titel: 'Vereinsseite', url: 'https://www.lcolympia.de/', art: 'LC Olympia Wiesbaden (LCO)',
+    wofuer: 'Lauf- und Triathlonverein: Neuigkeiten, Verein und Kontakt.' },
+  { ebene: 'wiesbaden', titel: 'LCO-Kalender', url: 'https://www.lcolympia.de/index.php/waswannwo/lcokalender', art: 'LC Olympia Wiesbaden (LCO)',
+    wofuer: 'Lauf- und Schwimmtraining, offene Veranstaltungen und Gemeinschaftswettkämpfe.' },
+  { ebene: 'wiesbaden', titel: 'Laufen', url: 'https://www.lcolympia.de/index.php/sport/laufen', art: 'LC Olympia Wiesbaden (LCO)',
+    wofuer: 'Im Winter: Nightrun Di 18:30–19:45, Hallentraining Mi 19:15–21:15, Intervalle Sa 9:00–11:00. Abruf 25.12.2026.' },
+  { ebene: 'wiesbaden', titel: 'Lauftreff', url: 'https://www.lcolympia.de/index.php/sport/lauftreff', art: 'LC Olympia Wiesbaden (LCO)',
+    wofuer: 'Offen für alle, die 5 km am Stück laufen: So 10:00 im Nerotal, ab April auch Mi 19:00. Abruf 25.12.2026.' },
+  { ebene: 'wiesbaden', titel: 'Berglauf „Auf die Platte“', url: 'https://www.lcolympia.de/index.php/events-menue/berglauf/programm', art: 'LC Olympia Wiesbaden (LCO)',
+    wofuer: '27.02.2027 auf dem Neroberg: 9,2, 15,6 und 27,4 km, ab 16 Jahren. Voranmeldung bis 25.02.2027.' },
+  { ebene: 'wiesbaden', titel: 'Kreistermine', url: 'https://wiesbaden.hlv.de/home/veranstaltungen/termine', art: 'Termine & Ergebnisse',
+    wofuer: 'Terminliste des Kreises. Am 25.12.2026 stand dort noch das Jahr 2026.' },
   { ebene: 'wiesbaden', titel: 'HLV-Kreis Wiesbaden', url: 'https://wiesbaden.hlv.de', art: 'Termine & Ergebnisse',
     wofuer: 'Seite des Kreises im HLV. Hier stehen Ausschreibungen und Ergebnislisten (PDF) der Wiesbadener Kreisveranstaltungen, z. B. Kreis-Halle und Kinderleichtathletik (KiLa) im März.' },
   { ebene: 'wiesbaden', titel: 'LADV: Kreis Wiesbaden / Rheingau-Taunus', url: 'https://ladv.de/hessen/kreis/wiesbaden-rheingau-taunus', art: 'Meldung',
     wofuer: 'Online-Meldung und Ausschreibungen für Veranstaltungen im Kreis. Wiesbaden und Rheingau-Taunus richten Kreismeisterschaften teils gemeinsam aus (z. B. Kreis-Mehrkampf in Bad Schwalbach).' },
   { ebene: 'wiesbaden', titel: 'HLV-Kreis Rheingau-Taunus', url: 'https://rheingau-taunus.hlv.de', art: 'Termine & Ergebnisse',
     wofuer: 'Nachbarkreis mit gemeinsamen Ausschreibungen (Kreis-Einzel im Mai, Kreis-Mehrkampf im September, KiLa Wiesbaden).' },
-  { ebene: 'wiesbaden', titel: 'Abendsportfest Wiesbaden', url: 'https://www.wiesbaden.de/en/leben-in-wiesbaden/sport/sportveranstaltungen/abendsportfest', art: 'Sportfest',
-    wofuer: 'Jährlich im Mai im Helmut-Schön-Sportpark, Ausrichter TV Waldstraße und Wiesbadener Leichtathletik Verein (WLV). U12 bis U20: Sprint, 400 m, 800/1500 m, Hoch, Kugel.' },
   // Hessen
   { ebene: 'hessen', titel: 'HLV – Hessischer Leichtathletik-Verband', url: 'https://www.hlv.de', art: 'Verband',
     wofuer: 'Ausschreibungen der Hessischen Meisterschaften (PDF), Meldelisten Hessen für DMs, Hessische Bestenlisten, Kaderinfos.' },
   { ebene: 'hessen', titel: 'HLV-Terminplan 2027 (PDF)', url: 'https://www.hlv.de/fileadmin/HLV/Dokumente_und_Formulare/03_Wettkampfsport/05_HLV_Termine/2027/RTP-2027.pdf', art: 'Termine',
     wofuer: 'Rahmenterminplan mit allen Hessischen und Deutschen Meisterschaften 2027. Grundlage für die Saisonplanung.' },
+  { ebene: 'hessen', titel: 'Hessischer Talent-Mehrsprungcup', url: 'https://www.hlv.de/hlv/news/news-archiv/detail/news/4-hessischer-talent-mehrsprungcup', art: 'Termine',
+    wofuer: 'Fünf Sprünge aus beliebigem Anlauf, U14 (13 Jahre) und U16. Zuletzt am 21.11.2026 in Frankfurt-Kalbach. Termin 2027 noch offen.' },
   { ebene: 'hessen', titel: 'LADV Hessen: Ausschreibungen', url: 'https://ladv.de/hessen/ausschreibungen', art: 'Meldung',
     wofuer: 'Das Meldeportal: Vereine melden hier ihre Athleten online. Meldeschluss steht in jeder Ausschreibung.' },
   { ebene: 'hessen', titel: 'LADV Hessen: Ergebnisse', url: 'https://ladv.de/hessen/ergebnisse', art: 'Ergebnisse',
     wofuer: 'Ergebnislisten hessischer Veranstaltungen, nach Monat sortiert.' },
   { ebene: 'hessen', titel: 'LADV Hessen: Kreismeisterschaften', url: 'https://ladv.de/hessen/meisterschaften/kreis/ausschreibungen', art: 'Meldung',
     wofuer: 'Alle Kreismeisterschaften in Hessen auf einen Blick.' },
-  { ebene: 'hessen', titel: 'LA.net 2', url: 'https://www.lanet2.de', art: 'Meldung',
-    wofuer: 'Zweites Meldesystem neben LADV. Manche Veranstalter nehmen Meldungen nur hier an, die Ausschreibung sagt welches.' },
+  { ebene: 'hessen', titel: 'LA.net 3', url: 'https://lanet3.de', art: 'Meldung',
+    wofuer: 'Meldesystem des DLV. Die Hessischen Meisterschaften 2026 liefen darüber, gemeldet wird über den Vereinszugang.' },
   // Deutschland
   { ebene: 'deutschland', titel: 'DLV: Deutsche Meisterschaften', url: 'https://www.leichtathletik.de/wettkaempfe/termine/deutsche-meisterschaften', art: 'Termine',
     wofuer: 'Offizielle Termine und Orte aller DMs mit Ausschreibung, Zeitplan, Teilnehmerlisten und Live-Ergebnissen.' },
@@ -109,31 +124,64 @@ const QUELLEN = [
     wofuer: 'Jugend-Bestenlisten (U16, U18, U20). Wichtig, um Chancen bei einer DM einzuschätzen.' }
 ];
 
-/* Meisterschaften 2027. ak: für welche Altersgruppen relevant. Quellen: leichtathletik.de (DM), HLV-Rahmenterminplan 2027 (HM). */
+/* Offizielle Termine 2027. ak: für welche Altersgruppen relevant, leer = steht nicht in der Quelle.
+   Für die Planung: nur = nur diese Disziplingruppen, mannschaft = keine Einzelmeldung, sprung = Horizontalsprünge je Alter in der U16.
+   sprung stammt aus den Ausschreibungen 2026 (HM, HHM, DM U16) und ist zu prüfen, sobald die von 2027 erscheinen.
+   Quellen: Vereinskalender (Wiesbaden), HLV-Rahmenterminplan 2027 vom 18.12.2026 (HM, SDM), leichtathletik.de (DM).
+   Bei DM Halle U20 und DM Männer/Frauen nennt der HLV-Plan einen Tag mehr oder weniger, hier gilt der DLV. */
 const MEISTERSCHAFTEN = [
+  // Wiesbadener Vereine
+  { ebene: 'wiesbaden', von: '2027-02-27', titel: 'LCO-Berglauf „Auf die Platte – Fertig – Los!“', ort: 'Wiesbaden, Neroberg', ak: ['U18', 'U20', 'U23', 'Aktive', 'Senioren'], url: 'https://www.lcolympia.de/index.php/events-menue/berglauf/programm', nur: ['Lauf'] },
+  { ebene: 'wiesbaden', von: '2027-05-08', titel: 'Neroman Cross-Triathlon (LCO)', ort: 'Wiesbaden, Neroberg', ak: [], url: 'https://www.lcolympia.de/index.php/events-menue/neroman/programm' },
   // Hessen
-  { ebene: 'hessen', von: '2027-01-23', bis: '2027-01-24', titel: 'Hessische Hallenmeisterschaften Jugend U20/U16', ort: 'Frankfurt-Kalbach', ak: ['U16', 'U20'], halle: true },
+  { ebene: 'hessen', von: '2027-01-16', bis: '2027-01-17', titel: 'Hessischer Wurf-Cup I (Diskus, Hammer, Speer)', ort: 'Frankenberg', ak: [] },
+  { ebene: 'hessen', von: '2027-02-13', titel: 'Hessischer Wurf-Cup II Diskus', ort: 'Eppstein', ak: [] },
+  { ebene: 'hessen', von: '2027-02-13', titel: 'Hessischer Wurf-Cup II Speer', ort: 'Schlüchtern', ak: [] },
+  { ebene: 'hessen', von: '2027-02-13', titel: 'Hessischer Wurf-Cup II Hammer', ort: 'Fränkisch-Crumbach', ak: [] },
+  { ebene: 'hessen', von: '2027-03-13', titel: 'Hessischer Wurf-Cup III Diskus', ort: 'Schlüchtern', ak: [] },
+  { ebene: 'hessen', von: '2027-03-13', titel: 'Hessischer Wurf-Cup III Hammer', ort: 'Selters', ak: [] },
+  { ebene: 'hessen', von: '2027-08-28', titel: 'KiLa-Finale Team U12', ort: 'Willingen', ak: ['U12'], mannschaft: true },
+  { ebene: 'hessen', von: '2027-08-28', bis: '2027-08-29', titel: 'Hessische Meisterschaften Masters', ort: 'n. n.', ak: ['Senioren'] },
+  { ebene: 'hessen', von: '2027-09-12', titel: 'Hessische Meisterschaften Berglauf', ort: 'Meißner', ak: [] },
+  { ebene: 'hessen', von: '2027-09-25', titel: 'HLV-Kreise-Vergleich', ort: 'Bruchköbel', ak: [] },
+  { ebene: 'hessen', von: '2027-10-31', titel: 'Hessische Meisterschaften Marathon', ort: 'Frankfurt', ak: ['Aktive', 'Senioren'], nur: ['Lauf'] },
+  { ebene: 'hessen', von: '2027-01-23', bis: '2027-01-24', titel: 'Hessische Hallenmeisterschaften Jugend U20/U16', ort: 'Frankfurt-Kalbach', ak: ['U16', 'U20'], halle: true, sprung: { 14: ['Weitsprung', 'Mehrfachsprung'], 15: ['Weitsprung', 'Dreisprung'] } },
   { ebene: 'hessen', von: '2027-01-30', bis: '2027-01-31', titel: 'Hessische Hallenmeisterschaften Aktive/Jugend U18', ort: 'Frankfurt-Kalbach', ak: ['U18', 'Aktive'], halle: true },
   { ebene: 'hessen', von: '2027-02-21', titel: 'Hessische Hallenmeisterschaften Masters', ort: 'Stadtallendorf', ak: ['Senioren'], halle: true },
-  { ebene: 'hessen', von: '2027-04-11', titel: 'Hessische Meisterschaften Langstrecke', ort: 'Stadtallendorf', ak: ['U18', 'U20', 'Aktive'] },
+  { ebene: 'hessen', von: '2027-04-11', titel: 'Hessische Meisterschaften Langstrecke', ort: 'Stadtallendorf', ak: ['U18', 'U20', 'Aktive'], nur: ['Lauf'] },
   { ebene: 'hessen', von: '2027-05-08', bis: '2027-05-09', titel: 'Hessische Meisterschaften Block U14/U16', ort: 'Fulda', ak: ['U14', 'U16'] },
   { ebene: 'hessen', von: '2027-05-22', bis: '2027-05-23', titel: 'Hessische Meisterschaften Aktive und Jugend U18', ort: 'Gelnhausen', ak: ['U18', 'Aktive'] },
-  { ebene: 'hessen', von: '2027-05-29', bis: '2027-05-30', titel: 'Hessische Meisterschaften Jugend U20/U16', ort: 'Darmstadt', ak: ['U16', 'U20'] },
-  { ebene: 'hessen', von: '2027-06-05', bis: '2027-06-06', titel: 'Hessische Hammerwurf-Meisterschaften', ort: 'Selters', ak: ['U16', 'U18', 'U20', 'Aktive'] },
-  { ebene: 'hessen', von: '2027-06-16', titel: 'Hessische Meisterschaften Hindernis', ort: 'Marburg', ak: ['U18', 'U20', 'Aktive'] },
-  { ebene: 'hessen', von: '2027-08-21', titel: 'Hessische Staffelmeisterschaften', ort: 'Marburg', ak: ['U14', 'U16', 'U18', 'U20', 'Aktive'] },
-  { ebene: 'hessen', von: '2027-09-04', titel: 'Hessische DJMM U14 (Mannschaft)', ort: 'Hünfeld', ak: ['U14'] },
-  { ebene: 'hessen', von: '2027-11-13', titel: 'Hessische Crossmeisterschaften', ort: 'n. n.', ak: ['U14', 'U16', 'U18', 'U20', 'Aktive'] },
+  { ebene: 'hessen', von: '2027-05-29', bis: '2027-05-30', titel: 'Hessische Meisterschaften Jugend U20/U16', ort: 'Darmstadt', ak: ['U16', 'U20'], sprung: { 14: ['Weitsprung', 'Mehrfachsprung'], 15: ['Weitsprung', 'Dreisprung'] } },
+  { ebene: 'hessen', von: '2027-06-05', bis: '2027-06-06', titel: 'Hessische Hammerwurf-Meisterschaften', ort: 'Selters', ak: ['U16', 'U18', 'U20', 'Aktive'], nur: ['Wurf'] },
+  { ebene: 'hessen', von: '2027-06-16', titel: 'Hessische Meisterschaften Hindernis', ort: 'Marburg', ak: ['U18', 'U20', 'Aktive'], nur: ['Lauf'] },
+  { ebene: 'hessen', von: '2027-08-21', titel: 'Hessische Staffelmeisterschaften', ort: 'Marburg', ak: ['U14', 'U16', 'U18', 'U20', 'Aktive'], mannschaft: true },
+  { ebene: 'hessen', von: '2027-09-04', titel: 'Hessische DJMM U14 (Mannschaft)', ort: 'Hünfeld', ak: ['U14'], mannschaft: true },
+  { ebene: 'hessen', von: '2027-11-13', titel: 'Hessische Crossmeisterschaften', ort: 'Udenhausen', ak: ['U14', 'U16', 'U18', 'U20', 'Aktive'], nur: ['Lauf'] },
+  // Süddeutschland
+  { ebene: 'sued', von: '2027-02-06', bis: '2027-02-07', titel: 'SDM Halle Aktive/U18 & SDM Winterwurf', ort: 'Sindelfingen', ak: ['U18', 'U20', 'U23', 'Aktive'] },
+  { ebene: 'sued', von: '2027-06-05', titel: 'SDM Bahngehen & Hindernis', ort: 'Marburg', ak: [] },
+  { ebene: 'sued', von: '2027-06-19', bis: '2027-06-20', titel: 'SDM U20/U18', ort: 'Erding', ak: ['U18', 'U20'] },
+  { ebene: 'sued', von: '2027-06-26', bis: '2027-06-27', titel: 'SDM Aktive/U16', ort: 'Walldorf', ak: ['U16', 'Aktive'] },
+  { ebene: 'sued', von: '2027-10-03', titel: 'SDM Masters-Mehrkampf', ort: 'Aichach', ak: ['Senioren'], nur: ['Mehrkampf'] },
+  { ebene: 'sued', von: '2027-10-03', titel: 'SDM Straßengehen', ort: 'Biberach', ak: [] },
   // Deutschland
-  { ebene: 'deutschland', von: '2027-01-30', bis: '2027-01-31', titel: 'DM Halle Mehrkampf und Bahngehen', ort: 'Hamburg', ak: ['U18', 'U20', 'Aktive'], halle: true },
+  { ebene: 'deutschland', von: '2027-03-05', bis: '2027-03-07', titel: 'DM Halle Masters und Winterwurf', ort: 'Frankfurt', ak: ['Senioren'], halle: true },
+  { ebene: 'deutschland', von: '2027-03-07', titel: 'DM 10 km Straße', ort: 'Tübingen', ak: [] },
+  { ebene: 'deutschland', von: '2027-03-21', titel: 'DM Halbmarathon', ort: 'Frankfurt', ak: [] },
+  { ebene: 'deutschland', von: '2027-04-11', titel: 'DM Marathon', ort: 'Hannover', ak: ['Aktive', 'Senioren'], nur: ['Lauf'] },
+  { ebene: 'deutschland', von: '2027-04-18', titel: 'DM Straßengehen', ort: 'Kelsterbach', ak: [] },
+  { ebene: 'deutschland', von: '2027-07-04', titel: 'DM Berglauf', ort: 'Oberstdorf', ak: [] },
+  { ebene: 'deutschland', von: '2027-09-03', bis: '2027-09-05', titel: 'DM Masters', ort: 'n. n.', ak: ['Senioren'] },
+  { ebene: 'deutschland', von: '2027-09-04', bis: '2027-09-05', titel: 'DM Masters Mehrkampf', ort: 'n. n.', ak: ['Senioren'], nur: ['Mehrkampf'] },
+  { ebene: 'deutschland', von: '2027-01-30', bis: '2027-01-31', titel: 'DM Halle Mehrkampf und Bahngehen', ort: 'Hamburg', ak: ['U18', 'U20', 'Aktive'], halle: true, nur: ['Mehrkampf', 'Gehen'] },
   { ebene: 'deutschland', von: '2027-02-19', bis: '2027-02-21', titel: 'DM Halle Männer/Frauen', ort: 'Dortmund', ak: ['Aktive'], halle: true },
   { ebene: 'deutschland', von: '2027-02-26', bis: '2027-02-28', titel: 'DM Halle U20 & DM Winterwurf', ort: 'Halle (Saale)', ak: ['U18', 'U20'], halle: true },
-  { ebene: 'deutschland', von: '2027-05-01', titel: 'DM Langstrecke', ort: 'Wassenberg', ak: ['Aktive'] },
-  { ebene: 'deutschland', von: '2027-05-02', titel: 'DM Langstaffeln', ort: 'Wassenberg', ak: ['U20', 'U23', 'Aktive'] },
+  { ebene: 'deutschland', von: '2027-05-01', titel: 'DM Langstrecke', ort: 'Wassenberg', ak: ['Aktive'], nur: ['Lauf'] },
+  { ebene: 'deutschland', von: '2027-05-02', titel: 'DM Langstaffeln', ort: 'Wassenberg', ak: ['U20', 'U23', 'Aktive'], mannschaft: true },
   { ebene: 'deutschland', von: '2027-07-02', bis: '2027-07-04', titel: 'DM U18/U20', ort: 'Rostock', ak: ['U18', 'U20'] },
-  { ebene: 'deutschland', von: '2027-07-09', bis: '2027-07-11', titel: 'DM U16/U23', ort: 'Koblenz', ak: ['U16', 'U23'] },
+  { ebene: 'deutschland', von: '2027-07-09', bis: '2027-07-11', titel: 'DM U16/U23', ort: 'Koblenz', ak: ['U16', 'U23'], sprung: { 15: ['Weitsprung', 'Dreisprung'] } },
   { ebene: 'deutschland', von: '2027-07-31', bis: '2027-08-01', titel: 'DM Männer/Frauen', ort: 'n. n.', ak: ['Aktive'] },
-  { ebene: 'deutschland', von: '2027-08-27', bis: '2027-08-29', titel: 'DM Mehrkampf (U16 bis U23 und Aktive)', ort: 'Hannover', ak: ['U16', 'U18', 'U20', 'U23', 'Aktive'] },
-  { ebene: 'deutschland', von: '2027-09-11', bis: '2027-09-12', titel: 'Team-DM U16/U20 (DJMM)', ort: 'Lingen', ak: ['U16', 'U18', 'U20'] },
-  { ebene: 'deutschland', von: '2027-11-28', titel: 'DM Cross', ort: 'Rosche', ak: ['U18', 'U20', 'Aktive'] }
+  { ebene: 'deutschland', von: '2027-08-27', bis: '2027-08-29', titel: 'DM Mehrkampf (U16 bis U23 und Aktive)', ort: 'Hannover', ak: ['U16', 'U18', 'U20', 'U23', 'Aktive'], nur: ['Mehrkampf'] },
+  { ebene: 'deutschland', von: '2027-09-11', bis: '2027-09-12', titel: 'Team-DM U16/U20 (DJMM)', ort: 'Lingen', ak: ['U16', 'U18', 'U20'], mannschaft: true },
+  { ebene: 'deutschland', von: '2027-11-28', titel: 'DM Cross', ort: 'Rosche', ak: ['U18', 'U20', 'Aktive'], nur: ['Lauf'] }
 ];
